@@ -1,0 +1,2040 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0b1120" />
+  <title>Solana 转账流向追踪器 · 移动本地版 v1.1.3</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #131c31;
+      --surface-2: #1b2640;
+      --border: #263554;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #14f195;
+      --accent-2: #9945ff;
+      --danger: #f43f5e;
+      --warn: #f59e0b;
+      --radius: 12px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+
+    .app {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 14px 14px 36px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 4px 2px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, rgba(153, 69, 255, 0.28), rgba(20, 241, 149, 0.25));
+      border: 1px solid rgba(20, 241, 149, 0.4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      color: #f8fafc;
+      letter-spacing: -0.01em;
+    }
+
+    .subtitle {
+      margin: 1px 0 0;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    .version-pill {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--accent);
+      background: rgba(20, 241, 149, 0.12);
+      border: 1px solid rgba(20, 241, 149, 0.3);
+      padding: 4px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+    }
+
+    .field {
+      margin-bottom: 12px;
+    }
+
+    .field:last-child {
+      margin-bottom: 0;
+    }
+
+    .field label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 5px;
+      font-weight: 500;
+    }
+
+    input[type="text"],
+    input[type="url"],
+    input[type="number"],
+    select {
+      width: 100%;
+      min-height: 42px;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 11px;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    input:focus,
+    select:focus {
+      border-color: var(--accent);
+    }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+      align-items: stretch;
+    }
+
+    .input-row input {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+    }
+
+    @media (max-width: 460px) {
+      .grid-2 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .hint {
+      margin-top: 5px;
+      font-size: 11.5px;
+      color: var(--muted);
+      min-height: 16px;
+      word-break: break-word;
+    }
+
+    .hint.ok {
+      color: var(--accent);
+    }
+
+    .hint.err {
+      color: var(--danger);
+    }
+
+    .advanced {
+      margin: 10px 0 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: rgba(11, 17, 32, 0.55);
+    }
+
+    .advanced summary {
+      padding: 10px 12px;
+      font-size: 13px;
+      font-weight: 500;
+      color: #cbd5e1;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .advanced-body {
+      padding: 10px 12px 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-size: 12.5px;
+      color: #cbd5e1;
+      cursor: pointer;
+      margin-top: 9px;
+      line-height: 1.4;
+    }
+
+    .checkbox-row input {
+      width: 17px;
+      height: 17px;
+      margin: 2px 0 0;
+      flex-shrink: 0;
+      accent-color: var(--accent);
+    }
+
+    .actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 42px;
+      border: 1px solid transparent;
+      border-radius: 9px;
+      padding: 9px 14px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      transition: opacity 0.15s, transform 0.08s;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn:hover {
+      opacity: 0.92;
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      flex: 1;
+      background: linear-gradient(135deg, #10b981, #14f195);
+      color: #052e16;
+    }
+
+    .btn-danger {
+      flex: 1;
+      background: var(--danger);
+      color: #fff;
+    }
+
+    .btn-secondary {
+      background: var(--surface-2);
+      color: var(--text);
+      border-color: var(--border);
+    }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--muted);
+      border-color: var(--border);
+    }
+
+    .btn-sm {
+      min-height: 42px;
+      padding: 8px 12px;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    .btn-xs {
+      min-height: 32px;
+      padding: 5px 10px;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .btn-link {
+      background: none;
+      border: none;
+      color: var(--accent);
+      cursor: pointer;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 2px 4px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .recent-list {
+      margin-bottom: 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--bg);
+      padding: 10px;
+    }
+
+    .recent-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .recent-items {
+      max-height: 200px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .recent-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .recent-item:hover {
+      border-color: var(--accent);
+    }
+
+    .recent-amt {
+      color: var(--accent);
+      font-weight: 700;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px;
+    }
+
+    .recent-meta {
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    .alert {
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 12.5px;
+      word-break: break-word;
+    }
+
+    .alert-error {
+      background: rgba(244, 63, 94, 0.14);
+      border: 1px solid rgba(244, 63, 94, 0.4);
+      color: #fda4af;
+    }
+
+    .final-card {
+      border-color: rgba(20, 241, 149, 0.45);
+      background: linear-gradient(180deg, rgba(20, 241, 149, 0.08), var(--surface));
+    }
+
+    .final-badge-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+
+    .badge-success {
+      background: rgba(20, 241, 149, 0.18);
+      color: var(--accent);
+    }
+
+    .badge-warn {
+      background: rgba(245, 158, 11, 0.2);
+      color: var(--warn);
+    }
+
+    .meta-text {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .final-label {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .final-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .final-addr-row {
+      padding: 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      word-break: break-all;
+    }
+
+    .final-item-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 11.5px;
+      color: var(--accent);
+      margin-bottom: 5px;
+    }
+
+    .mono-addr {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12.5px;
+      color: #f8fafc;
+      display: block;
+    }
+
+    .final-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .final-summary {
+      margin: 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .section-header h2 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .export-btns {
+      display: flex;
+      gap: 5px;
+    }
+
+    .hops-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .hop-item {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px;
+    }
+
+    .hop-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .hop-num {
+      font-weight: 700;
+      color: #c084fc;
+      font-size: 12px;
+    }
+
+    .hop-amt {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-weight: 700;
+      color: var(--accent);
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    .hop-addr-line {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      margin: 3px 0;
+    }
+
+    .hop-tag {
+      color: var(--muted);
+      width: 24px;
+      flex-shrink: 0;
+    }
+
+    .hop-link {
+      color: #cbd5e1;
+      text-decoration: none;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+    }
+
+    .hop-link:hover {
+      color: var(--accent);
+      text-decoration: underline;
+    }
+
+    .hop-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 6px;
+      padding-top: 6px;
+      border-top: 1px dashed var(--border);
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    .status-pill {
+      font-size: 11.5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      color: var(--muted);
+    }
+
+    .status-pill.running {
+      background: rgba(20, 241, 149, 0.16);
+      color: var(--accent);
+    }
+
+    .log-console {
+      margin: 0;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11.5px;
+      color: #94a3b8;
+      max-height: 180px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid rgba(20, 241, 149, 0.45);
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 500;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      z-index: 999;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+    }
+
+    .toast.show {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <path d="M5 7L12 12L19 17" stroke="#9945FF" stroke-width="2.4" stroke-linecap="round"/>
+            <path d="M12 12L19 17" stroke="#14F195" stroke-width="2.4" stroke-linecap="round"/>
+            <circle cx="5" cy="7" r="3" fill="#9945FF"/>
+            <circle cx="12" cy="12" r="2.6" fill="#38BDF8"/>
+            <circle cx="19" cy="17" r="3.4" fill="#14F195"/>
+          </svg>
+        </div>
+        <div>
+          <h1>SOL 转账追踪器</h1>
+          <p class="subtitle">手机 / 桌面本地直开 · 自动走当前网络代理</p>
+        </div>
+      </div>
+      <span class="version-pill">v1.1.3 独立版</span>
+    </header>
+
+    <section class="card form-card">
+      <div class="field">
+        <label for="inputStart">初始转账（粘贴 Solscan 链接 / 交易哈希 / 钱包地址）</label>
+        <div class="input-row">
+          <input
+            id="inputStart"
+            type="text"
+            placeholder="例如 9EzU8y1un9iS15z2ah2ooeQJQXtSQmjN7D3WtbBYYnwq"
+            autocomplete="off"
+          />
+          <button id="btnPaste" class="btn btn-ghost btn-sm" type="button">粘贴</button>
+          <button id="btnLoadRecent" class="btn btn-secondary btn-sm" type="button">选转出</button>
+        </div>
+        <div id="parsedHint" class="hint">支持直接粘贴 Solscan URL、交易签名或钱包地址，所有请求直连所选 Solana RPC。</div>
+      </div>
+
+      <div id="recentListWrap" class="recent-list hidden">
+        <div class="recent-header">
+          <span>选择要追踪的初始转出记录：</span>
+          <button id="btnCloseRecent" class="btn-link" type="button">关闭</button>
+        </div>
+        <div id="recentList" class="recent-items"></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label for="inputAmount">目标金额（选填）</label>
+          <input id="inputAmount" type="number" step="any" min="0" placeholder="留空则自动识别" />
+        </div>
+        <div class="field">
+          <label for="inputToken">代币 Mint（默认 SOL）</label>
+          <input
+            id="inputToken"
+            type="text"
+            value="So11111111111111111111111111111111111111111"
+            placeholder="SOL 或 SPL Mint"
+          />
+        </div>
+      </div>
+
+      <details class="advanced" id="advancedSettings">
+        <summary>网络节点与多跳匹配设置</summary>
+        <div class="advanced-body">
+          <div class="field">
+            <label for="selectRpcPreset">Solana RPC 节点（自动继承手机/浏览器当前代理）</label>
+            <select id="selectRpcPreset"></select>
+          </div>
+          <div class="field">
+            <label for="inputRpcUrl">自定义 RPC URL（推荐 Helius / QuickNode / Alchemy 免费私有节点）</label>
+            <div class="input-row">
+              <input id="inputRpcUrl" type="url" placeholder="https://..." />
+              <button id="btnTestRpc" class="btn btn-secondary btn-sm" type="button">测速</button>
+            </div>
+            <div id="rpcStatus" class="hint"></div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="inputTolAbs">绝对容差 (SOL/Token)</label>
+              <input id="inputTolAbs" type="number" step="0.0001" min="0" value="0.005" />
+            </div>
+            <div class="field">
+              <label for="inputTolPct">相对容差 (%)</label>
+              <input id="inputTolPct" type="number" step="0.01" min="0" value="0.05" />
+            </div>
+          </div>
+
+          <div class="grid-3">
+            <div class="field">
+              <label for="inputMaxHops">最大深度</label>
+              <input id="inputMaxHops" type="number" min="1" max="200" value="50" />
+            </div>
+            <div class="field">
+              <label for="inputMaxScan">单跳检查</label>
+              <input id="inputMaxScan" type="number" min="20" max="500" value="120" />
+            </div>
+            <div class="field">
+              <label for="inputDelay">间隔(ms)</label>
+              <input id="inputDelay" type="number" min="0" max="5000" value="350" />
+            </div>
+          </div>
+
+          <label class="checkbox-row">
+            <input id="chkFastSample" type="checkbox" checked />
+            <span>等额分发抽样加速（出现 ≥3 笔同金额分发即认定链路正确，仅抽样 1 路直奔下一地址）</span>
+          </label>
+          <label class="checkbox-row">
+            <input id="chkCascade" type="checkbox" checked />
+            <span>启用递减跟随（每跳以实际转发金额为下跳基准，兼容多次扣除 Gas 费）</span>
+          </label>
+          <label class="checkbox-row">
+            <input id="chkResplit" type="checkbox" checked />
+            <span>自动续追归集等额再分发（遇到汇集后 ≥3 笔等额拆分转出时，按新金额继续追踪）</span>
+          </label>
+          <label class="checkbox-row">
+            <input id="chkMergeSweep" type="checkbox" checked />
+            <span>追踪纯 SOL 归集整转（仅限无代币/发币交互的纯中转空钱包，将整数倍汇总金额转入最终目标）</span>
+          </label>
+          <label class="checkbox-row">
+            <input id="chkBranches" type="checkbox" checked />
+            <span>追踪同金额多分支（关闭抽样加速时，展开所有等额分支）</span>
+          </label>
+        </div>
+      </details>
+
+      <div class="actions">
+        <button id="btnStart" class="btn btn-primary" type="button">开始自动追踪</button>
+        <button id="btnStop" class="btn btn-danger hidden" type="button">停止追踪</button>
+      </div>
+    </section>
+
+    <section id="errorBox" class="alert alert-error hidden"></section>
+
+    <section id="finalCard" class="card final-card hidden">
+      <div class="final-badge-row">
+        <span class="badge badge-success" id="finalBadge">追踪完成</span>
+        <span class="meta-text" id="finalHopCount"></span>
+      </div>
+      <div class="final-label" id="finalLabel">最终汇集/接收地址</div>
+      <div id="finalList" class="final-list"></div>
+      <p id="finalSummary" class="final-summary"></p>
+    </section>
+
+    <section id="hopsSection" class="card hops-card hidden">
+      <div class="section-header">
+        <h2>资金流向链路 (<span id="hopTotal">0</span> 笔跳转)</h2>
+        <div class="export-btns">
+          <button id="btnCopyMd" class="btn btn-ghost btn-xs" type="button">复制 MD</button>
+          <button id="btnExportJson" class="btn btn-ghost btn-xs" type="button">JSON</button>
+          <button id="btnExportCsv" class="btn btn-ghost btn-xs" type="button">CSV</button>
+        </div>
+      </div>
+      <div id="hopsList" class="hops-list"></div>
+    </section>
+
+    <section class="card log-card">
+      <div class="section-header">
+        <h2>运行日志</h2>
+        <span id="statusIndicator" class="status-pill">就绪</span>
+      </div>
+      <pre id="logConsole" class="log-console">等待开始追踪...</pre>
+    </section>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const NATIVE_SOL_MINT = 'So11111111111111111111111111111111111111111';
+      const LAMPORTS_PER_SOL = 1_000_000_000;
+      const STORAGE_KEY = 'sol_tracer_mobile_settings_v113';
+
+      const DEFAULT_RPC_PRESETS = [
+        { name: 'PublicNode 公共节点（推荐）', url: 'https://solana-rpc.publicnode.com' },
+        { name: 'LeoRPC 公共节点', url: 'https://solana.leorpc.com' },
+        { name: 'RPCNode.dev 公共节点', url: 'https://public-solana-mainnet.rpcnode.dev' }
+      ];
+
+      const TERMINAL_ACTION_PROGRAMS = new Set([
+        '6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P', // Pump.fun
+        'pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA', // PumpSwap AMM
+        '675kPX9MHTjS2zt1qfr1NYHuzeLXfQM9H24wFSUt1Mp8', // Raydium AMM V4
+        'CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C', // Raydium CPMM
+        'JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4', // Jupiter V6
+        'whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc', // Orca Whirlpool
+        'LBUZKhRxPF3XUpBCjp4YzTKgLccjZhTSDM9YuVaPwxo', // Meteora DLMM
+        'metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s'  // Metaplex Metadata
+      ]);
+
+      const BASE58_RE = /^[1-9A-HJ-NP-Za-km-z]{32,88}$/;
+
+      const $ = (id) => document.getElementById(id);
+      const els = {
+        inputStart: $('inputStart'),
+        btnPaste: $('btnPaste'),
+        btnLoadRecent: $('btnLoadRecent'),
+        parsedHint: $('parsedHint'),
+        recentListWrap: $('recentListWrap'),
+        recentList: $('recentList'),
+        btnCloseRecent: $('btnCloseRecent'),
+        inputAmount: $('inputAmount'),
+        inputToken: $('inputToken'),
+        selectRpcPreset: $('selectRpcPreset'),
+        inputRpcUrl: $('inputRpcUrl'),
+        btnTestRpc: $('btnTestRpc'),
+        rpcStatus: $('rpcStatus'),
+        inputTolAbs: $('inputTolAbs'),
+        inputTolPct: $('inputTolPct'),
+        inputMaxHops: $('inputMaxHops'),
+        inputMaxScan: $('inputMaxScan'),
+        inputDelay: $('inputDelay'),
+        chkFastSample: $('chkFastSample'),
+        chkCascade: $('chkCascade'),
+        chkResplit: $('chkResplit'),
+        chkMergeSweep: $('chkMergeSweep'),
+        chkBranches: $('chkBranches'),
+        btnStart: $('btnStart'),
+        btnStop: $('btnStop'),
+        errorBox: $('errorBox'),
+        finalCard: $('finalCard'),
+        finalBadge: $('finalBadge'),
+        finalHopCount: $('finalHopCount'),
+        finalLabel: $('finalLabel'),
+        finalList: $('finalList'),
+        finalSummary: $('finalSummary'),
+        hopsSection: $('hopsSection'),
+        hopTotal: $('hopTotal'),
+        hopsList: $('hopsList'),
+        btnCopyMd: $('btnCopyMd'),
+        btnExportJson: $('btnExportJson'),
+        btnExportCsv: $('btnExportCsv'),
+        statusIndicator: $('statusIndicator'),
+        logConsole: $('logConsole'),
+        toast: $('toast')
+      };
+
+      let currentAbortController = null;
+      let latestResult = null;
+      let latestHops = [];
+      let toastTimer = null;
+
+      function showToast(msg) {
+        els.toast.textContent = msg;
+        els.toast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => els.toast.classList.remove('show'), 2000);
+      }
+
+      async function copyText(text) {
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+            return true;
+          }
+        } catch (_) {}
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.focus();
+          ta.select();
+          const ok = document.execCommand('copy');
+          document.body.removeChild(ta);
+          return ok;
+        } catch (_) {
+          return false;
+        }
+      }
+
+      function normalizeTokenAddress(addr) {
+        const trimmed = (addr || '').trim();
+        if (!trimmed || trimmed.toUpperCase() === 'SOL' || trimmed === NATIVE_SOL_MINT) {
+          return NATIVE_SOL_MINT;
+        }
+        return trimmed;
+      }
+
+      function isNativeSol(tokenAddress) {
+        return normalizeTokenAddress(tokenAddress) === NATIVE_SOL_MINT;
+      }
+
+      function parseUserInput(rawInput) {
+        const text = (rawInput || '').trim();
+        if (!text) return { type: 'empty' };
+        try {
+          if (text.startsWith('http://') || text.startsWith('https://')) {
+            const url = new URL(text);
+            const tokenAddress = url.searchParams.get('token_address') || '';
+            const pathParts = url.pathname.split('/').filter(Boolean);
+            if (pathParts[0] === 'account' && pathParts[1]) {
+              return { type: 'account', value: pathParts[1], tokenAddress: normalizeTokenAddress(tokenAddress) };
+            }
+            if (pathParts[0] === 'tx' && pathParts[1]) {
+              return { type: 'tx', value: pathParts[1], tokenAddress: normalizeTokenAddress(tokenAddress) };
+            }
+          }
+        } catch (_) {}
+        if (BASE58_RE.test(text)) {
+          return text.length >= 64
+            ? { type: 'tx', value: text, tokenAddress: NATIVE_SOL_MINT }
+            : { type: 'account', value: text, tokenAddress: NATIVE_SOL_MINT };
+        }
+        return { type: 'invalid', value: text };
+      }
+
+      function isTerminalProgramTx(tx, normToken) {
+        if (!tx) return false;
+        const allIxs = [];
+        for (const ix of tx.transaction?.message?.instructions || []) allIxs.push(ix);
+        for (const g of tx.meta?.innerInstructions || []) {
+          for (const ix of g.instructions || []) allIxs.push(ix);
+        }
+        const nativeMode = isNativeSol(normToken);
+        for (const ix of allIxs) {
+          const pid = ix?.programId || '';
+          const prog = ix?.program || '';
+          const pType = ix?.parsed?.type || '';
+          if (TERMINAL_ACTION_PROGRAMS.has(pid)) return true;
+          if (pType === 'initializeMint' || pType === 'initializeMint2' || pType === 'mintTo') return true;
+          if (nativeMode && (prog === 'spl-token' || prog === 'spl-associated-token-account')) return true;
+        }
+        if (nativeMode && ((tx.meta?.preTokenBalances?.length || 0) > 0 || (tx.meta?.postTokenBalances?.length || 0) > 0)) {
+          return true;
+        }
+        return false;
+      }
+
+      function isPooledMultiple(outAmount, unitAmount) {
+        if (!Number.isFinite(outAmount) || !Number.isFinite(unitAmount) || unitAmount <= 0) return false;
+        const k = Math.round(outAmount / unitAmount);
+        if (k < 2 || k > 50) return false;
+        const expected = k * unitAmount;
+        const allowedDiff = Math.min(0.003, Math.max(0.0005, k * 0.0002));
+        return Math.abs(outAmount - expected) <= allowedDiff;
+      }
+
+      function sleep(ms, signal) {
+        return new Promise((resolve, reject) => {
+          if (signal?.aborted) {
+            reject(new DOMException('已取消追踪', 'AbortError'));
+            return;
+          }
+          const timer = setTimeout(resolve, ms);
+          if (signal) {
+            signal.addEventListener('abort', () => {
+              clearTimeout(timer);
+              reject(new DOMException('已取消追踪', 'AbortError'));
+            }, { once: true });
+          }
+        });
+      }
+
+      class SolanaRpcClient {
+        constructor(rpcUrl, options = {}) {
+          this.rpcUrl = rpcUrl || DEFAULT_RPC_PRESETS[0].url;
+          this.requestDelayMs = options.requestDelayMs ?? 350;
+          this.maxRetries = options.maxRetries ?? 5;
+          this.onLog = options.onLog || (() => {});
+          this.lastRequestTime = 0;
+          const isPreset = DEFAULT_RPC_PRESETS.some((p) => p.url === this.rpcUrl);
+          this.fallbackUrls = isPreset ? DEFAULT_RPC_PRESETS.map((p) => p.url).filter((u) => u !== this.rpcUrl) : [];
+          this.fallbackIndex = 0;
+        }
+
+        trySwitchFallback(reason) {
+          if (this.fallbackIndex < this.fallbackUrls.length) {
+            const nextUrl = this.fallbackUrls[this.fallbackIndex++];
+            this.onLog(`当前节点不可用 (${reason})，自动切换备用公共节点: ${nextUrl}`);
+            this.rpcUrl = nextUrl;
+            return true;
+          }
+          return false;
+        }
+
+        async call(method, params, signal) {
+          let attempt = 0;
+          while (true) {
+            if (signal?.aborted) throw new DOMException('已取消追踪', 'AbortError');
+            const elapsed = Date.now() - this.lastRequestTime;
+            if (this.requestDelayMs > 0 && elapsed < this.requestDelayMs) {
+              await sleep(this.requestDelayMs - elapsed, signal);
+            }
+            this.lastRequestTime = Date.now();
+            let response;
+            try {
+              response = await fetch(this.rpcUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  jsonrpc: '2.0',
+                  id: Date.now() + Math.floor(Math.random() * 1000),
+                  method,
+                  params
+                }),
+                signal
+              });
+            } catch (err) {
+              if (err.name === 'AbortError') throw err;
+              attempt += 1;
+              if (attempt > this.maxRetries) {
+                if (this.trySwitchFallback(err.message)) {
+                  attempt = 0;
+                  continue;
+                }
+                throw new Error(`网络请求失败 (${method}): ${err.message}。请确认手机代理已开启，或更换免费私有 RPC。`);
+              }
+              const waitMs = Math.min(8000, 800 * Math.pow(2, attempt - 1));
+              this.onLog(`网络异常 (${err.message})，${(waitMs / 1000).toFixed(1)}s 后重试...`);
+              await sleep(waitMs, signal);
+              continue;
+            }
+
+            if (response.status === 403) {
+              if (this.trySwitchFallback('HTTP 403')) {
+                attempt = 0;
+                continue;
+              }
+              throw new Error('RPC 返回 HTTP 403，请切换 PublicNode 或在设置中填入免费私有 RPC（Helius / Alchemy / QuickNode）。');
+            }
+
+            if (response.status === 429 || response.status === 503 || response.status === 502) {
+              attempt += 1;
+              if (attempt > this.maxRetries) {
+                if (this.trySwitchFallback(`HTTP ${response.status}`)) {
+                  attempt = 0;
+                  continue;
+                }
+                throw new Error(`RPC 限流或不可用 (HTTP ${response.status})，建议调大请求间隔或更换私有 RPC。`);
+              }
+              const waitMs = Math.min(12000, 1200 * Math.pow(2, attempt - 1));
+              this.onLog(`RPC 限流 (HTTP ${response.status})，等待 ${(waitMs / 1000).toFixed(1)}s 重试...`);
+              await sleep(waitMs, signal);
+              continue;
+            }
+
+            if (!response.ok) {
+              const errText = await response.text().catch(() => '');
+              throw new Error(`RPC 错误 HTTP ${response.status}: ${errText.slice(0, 140)}`);
+            }
+
+            const data = await response.json();
+            if (data.error) {
+              const msg = data.error.message || JSON.stringify(data.error);
+              if (data.error.code === 403 || msg.toLowerCase().includes('forbidden')) {
+                if (this.trySwitchFallback(msg)) {
+                  attempt = 0;
+                  continue;
+                }
+              }
+              if (msg.toLowerCase().includes('rate') || msg.toLowerCase().includes('too many')) {
+                attempt += 1;
+                if (attempt <= this.maxRetries) {
+                  const waitMs = Math.min(12000, 1200 * Math.pow(2, attempt - 1));
+                  this.onLog(`RPC 限流提示: ${msg}，等待 ${(waitMs / 1000).toFixed(1)}s 重试...`);
+                  await sleep(waitMs, signal);
+                  continue;
+                }
+                if (this.trySwitchFallback(msg)) {
+                  attempt = 0;
+                  continue;
+                }
+              }
+              throw new Error(`RPC 错误 (${method}): ${msg}`);
+            }
+            return data.result;
+          }
+        }
+
+        async testConnection(signal) {
+          const start = Date.now();
+          const slot = await this.call('getSlot', [{ commitment: 'confirmed' }], signal);
+          return { ok: true, slot, latencyMs: Date.now() - start, rpcUrl: this.rpcUrl };
+        }
+
+        async getBalance(address, signal) {
+          const res = await this.call('getBalance', [address, { commitment: 'confirmed' }], signal);
+          return (res?.value ?? 0) / LAMPORTS_PER_SOL;
+        }
+
+        async getSignaturesForAddress(address, options = {}, signal) {
+          const cfg = { limit: Math.min(1000, options.limit ?? 50), commitment: 'confirmed' };
+          if (options.before) cfg.before = options.before;
+          if (options.until) cfg.until = options.until;
+          return this.call('getSignaturesForAddress', [address, cfg], signal);
+        }
+
+        async getTransaction(signature, signal) {
+          return this.call('getTransaction', [
+            signature,
+            { encoding: 'jsonParsed', maxSupportedTransactionVersion: 0, commitment: 'confirmed' }
+          ], signal);
+        }
+      }
+
+      function extractTransfersFromTx(tx, tokenAddress) {
+        if (!tx || !tx.meta || tx.meta.err) return [];
+        const normToken = normalizeTokenAddress(tokenAddress);
+        const transfers = [];
+        const seenKey = new Set();
+        const addTransfer = (t) => {
+          if (!t.from || !t.to || t.from === t.to || !Number.isFinite(t.amount) || t.amount <= 0) return;
+          const key = `${t.from}|${t.to}|${Math.round(t.amount * 1e9)}`;
+          if (seenKey.has(key)) return;
+          seenKey.add(key);
+          transfers.push(t);
+        };
+
+        const allInstructions = [];
+        for (const ix of tx.transaction?.message?.instructions || []) allInstructions.push(ix);
+        for (const g of tx.meta.innerInstructions || []) {
+          for (const ix of g.instructions || []) allInstructions.push(ix);
+        }
+
+        if (isNativeSol(normToken)) {
+          for (const ix of allInstructions) {
+            if (ix?.program === 'system' && ix?.parsed) {
+              const type = ix.parsed.type;
+              const info = ix.parsed.info || {};
+              if ((type === 'transfer' || type === 'transferWithSeed') && info.source && info.destination) {
+                const lamports = Number(info.lamports || 0);
+                if (lamports > 0) {
+                  addTransfer({ from: info.source, to: info.destination, amount: lamports / LAMPORTS_PER_SOL, tokenAddress: NATIVE_SOL_MINT, source: 'system_ix' });
+                }
+              } else if ((type === 'createAccount' || type === 'createAccountWithSeed') && info.source && info.newAccount) {
+                const lamports = Number(info.lamports || 0);
+                if (lamports > 0) {
+                  addTransfer({ from: info.source, to: info.newAccount, amount: lamports / LAMPORTS_PER_SOL, tokenAddress: NATIVE_SOL_MINT, source: 'system_create' });
+                }
+              }
+            }
+          }
+
+          let accountKeys = (tx.transaction?.message?.accountKeys || []).map((k) => (typeof k === 'string' ? k : k.pubkey));
+          const pre = tx.meta.preBalances || [];
+          const post = tx.meta.postBalances || [];
+          if (accountKeys.length < pre.length && tx.meta.loadedAddresses) {
+            accountKeys = [
+              ...accountKeys,
+              ...(tx.meta.loadedAddresses.writable || []),
+              ...(tx.meta.loadedAddresses.readonly || [])
+            ];
+          }
+          const fee = Number(tx.meta.fee || 0);
+          const senders = [];
+          const receivers = [];
+          for (let i = 0; i < accountKeys.length; i++) {
+            const diff = (post[i] ?? 0) - (pre[i] ?? 0);
+            const adj = i === 0 ? diff + fee : diff;
+            if (adj < 0) senders.push({ address: accountKeys[i], amount: Math.abs(adj) / LAMPORTS_PER_SOL });
+            else if (adj > 0) receivers.push({ address: accountKeys[i], amount: adj / LAMPORTS_PER_SOL });
+          }
+          for (const s of senders) {
+            for (const r of receivers) {
+              const amt = Math.min(s.amount, r.amount);
+              if (amt > 0) addTransfer({ from: s.address, to: r.address, amount: amt, tokenAddress: NATIVE_SOL_MINT, source: 'balance_delta' });
+            }
+          }
+        } else {
+          const preTokens = (tx.meta.preTokenBalances || []).filter((b) => b.mint === normToken);
+          const postTokens = (tx.meta.postTokenBalances || []).filter((b) => b.mint === normToken);
+          const ownerPre = new Map();
+          const ownerPost = new Map();
+          for (const b of preTokens) {
+            if (!b.owner) continue;
+            const val = Number(b.uiTokenAmount?.uiAmountString ?? b.uiTokenAmount?.uiAmount ?? 0);
+            ownerPre.set(b.owner, (ownerPre.get(b.owner) || 0) + val);
+          }
+          for (const b of postTokens) {
+            if (!b.owner) continue;
+            const val = Number(b.uiTokenAmount?.uiAmountString ?? b.uiTokenAmount?.uiAmount ?? 0);
+            ownerPost.set(b.owner, (ownerPost.get(b.owner) || 0) + val);
+          }
+          const allOwners = new Set([...ownerPre.keys(), ...ownerPost.keys()]);
+          const senders = [];
+          const receivers = [];
+          for (const owner of allOwners) {
+            const delta = (ownerPost.get(owner) || 0) - (ownerPre.get(owner) || 0);
+            if (delta < -1e-12) senders.push({ address: owner, amount: Math.abs(delta) });
+            else if (delta > 1e-12) receivers.push({ address: owner, amount: delta });
+          }
+          for (const s of senders) {
+            for (const r of receivers) {
+              const amt = Math.min(s.amount, r.amount);
+              if (amt > 0) addTransfer({ from: s.address, to: r.address, amount: amt, tokenAddress: normToken, source: 'spl_balance_delta' });
+            }
+          }
+        }
+        return transfers;
+      }
+
+      function isAmountMatch(candidateAmount, targetAmount, config) {
+        if (!Number.isFinite(candidateAmount) || !Number.isFinite(targetAmount) || targetAmount <= 0) return false;
+        const tolAbs = Number(config.toleranceAbs ?? 0.005);
+        const tolPct = Number(config.tolerancePct ?? 0.05);
+        const maxAllowed = Math.max(tolAbs, (targetAmount * tolPct) / 100);
+        return Math.abs(candidateAmount - targetAmount) <= maxAllowed + 1e-12;
+      }
+
+      function findEqualAmountBatchSplit(outgoingList, minTotalThreshold, minCount = 3) {
+        if (!outgoingList || outgoingList.length < minCount) return [];
+        const groups = [];
+        for (const t of outgoingList) {
+          if (t.amount < 0.001) continue;
+          let placed = false;
+          for (const g of groups) {
+            const ref = g[0].amount;
+            if (Math.abs(t.amount - ref) <= Math.max(0.0001, ref * 0.001)) {
+              if (!g.some((x) => x.to === t.to)) g.push(t);
+              placed = true;
+              break;
+            }
+          }
+          if (!placed) groups.push([t]);
+        }
+        const valid = groups
+          .filter((g) => g.length >= minCount)
+          .map((g) => ({ items: g, total: g.reduce((s, x) => s + x.amount, 0) }))
+          .filter((g) => g.total >= minTotalThreshold);
+        if (!valid.length) return [];
+        valid.sort((a, b) => b.total - a.total);
+        return valid[0].items;
+      }
+
+      async function fetchSignaturesAroundAndAfter(rpcClient, address, incomingSig, minTime, maxSigsScan, signal) {
+        const collected = [];
+        let beforeSig = undefined;
+        let totalFetched = 0;
+        let reachedBoundary = false;
+
+        while (totalFetched < maxSigsScan) {
+          const batchLimit = Math.min(1000, maxSigsScan - totalFetched);
+          const batch = await rpcClient.getSignaturesForAddress(address, { limit: batchLimit, before: beforeSig }, signal);
+          if (!batch || batch.length === 0) {
+            reachedBoundary = true;
+            break;
+          }
+          totalFetched += batch.length;
+          for (const s of batch) {
+            if (s.err) continue;
+            if (minTime && s.blockTime && s.blockTime < minTime - 15) {
+              reachedBoundary = true;
+              break;
+            }
+            if (incomingSig && s.signature === incomingSig) continue;
+            collected.push(s);
+          }
+          if (reachedBoundary || batch.length < batchLimit) {
+            reachedBoundary = true;
+            break;
+          }
+          beforeSig = batch[batch.length - 1].signature;
+        }
+
+        collected.sort((a, b) => ((a.slot || 0) - (b.slot || 0)) || ((a.blockTime || 0) - (b.blockTime || 0)));
+        return { signatures: collected, reachedBoundary, totalFetched };
+      }
+
+      async function traceTransferChain(rpcClient, params, callbacks, signal) {
+        const {
+          startTxSignature,
+          startAddress,
+          targetAmount: explicitAmount,
+          tokenAddress = NATIVE_SOL_MINT,
+          toleranceAbs = 0.005,
+          tolerancePct = 0.05,
+          cascadeAmount = true,
+          trackAllBranches = true,
+          followResplit = true,
+          followMergeSweep = true,
+          fastSampleOnEqualSplit = true,
+          equalSplitThreshold = 3,
+          maxHops = 50,
+          maxNodes = 500,
+          maxTxsPerHop = 120,
+          maxSigsScan = 5000
+        } = params;
+
+        const onProgress = callbacks.onProgress || (() => {});
+        const onLog = callbacks.onLog || (() => {});
+        const normToken = normalizeTokenAddress(tokenAddress);
+        const hops = [];
+        const hopKeys = new Set();
+        const visitedNodes = new Set();
+        const terminalNodes = [];
+        const inflowStats = new Map();
+
+        const recordHop = (hop) => {
+          const key = `${hop.signature}|${hop.from}|${hop.to}|${Math.round(hop.amount * 1e9)}`;
+          if (hopKeys.has(key)) return false;
+          hopKeys.add(key);
+          hops.push(hop);
+          const prev = inflowStats.get(hop.to) || { count: 0, totalAmount: 0 };
+          inflowStats.set(hop.to, { count: prev.count + 1, totalAmount: prev.totalAmount + Number(hop.amount || 0) });
+          return true;
+        };
+
+        const selectBranchesToTrace = (matchedList, label) => {
+          if (!trackAllBranches) {
+            return { chosen: [matchedList[0]], backups: [], batchTotal: matchedList.length, sampled: matchedList.length > 1 };
+          }
+          if (fastSampleOnEqualSplit && matchedList.length >= equalSplitThreshold) {
+            onLog(`[极速抽样] ${label}检测到 ${matchedList.length} 笔等额分发 (≥${equalSplitThreshold} 笔确认链路有效)，仅抽样 1 路直奔下一地址。`);
+            return { chosen: [matchedList[0]], backups: matchedList.slice(1, 2), batchTotal: matchedList.length, sampled: true };
+          }
+          return { chosen: matchedList, backups: [], batchTotal: matchedList.length, sampled: false };
+        };
+
+        let initialHops = [];
+        let initialBackups = [];
+
+        if (startTxSignature) {
+          onLog(`正在解析初始交易 ${startTxSignature.slice(0, 12)}...`);
+          const tx = await rpcClient.getTransaction(startTxSignature, signal);
+          if (!tx) throw new Error('未找到该初始交易，请检查交易哈希或 RPC 节点。');
+          const transfers = extractTransfersFromTx(tx, normToken).filter((t) => t.from !== t.to);
+          if (!transfers.length) throw new Error('该初始交易中未解析到目标代币转账。');
+
+          let targetAmt = explicitAmount ? Number(explicitAmount) : null;
+          let pool = startAddress ? transfers.filter((t) => t.from === startAddress) : transfers;
+          if (!pool.length) pool = transfers;
+          if (!targetAmt) {
+            const batchGroup = findEqualAmountBatchSplit(pool, 0, equalSplitThreshold);
+            targetAmt = batchGroup.length >= equalSplitThreshold
+              ? batchGroup[0].amount
+              : pool.reduce((b, c) => (c.amount > b.amount ? c : b), pool[0]).amount;
+          }
+          let matchedList = pool.filter((t) => isAmountMatch(t.amount, targetAmt, { toleranceAbs, tolerancePct }));
+          if (!matchedList.length) matchedList = [pool[0]];
+
+          const sel = selectBranchesToTrace(matchedList, '起始交易');
+          for (const chosen of sel.chosen) {
+            const hop = {
+              hopIndex: hops.length + 1, depth: 1, from: chosen.from, to: chosen.to,
+              amount: chosen.amount, signature: startTxSignature, blockTime: tx.blockTime || 0,
+              tokenAddress: normToken, source: chosen.source,
+              matchType: sel.sampled ? 'sampled_split' : 'same_amount', batchTotal: sel.batchTotal
+            };
+            if (recordHop(hop)) {
+              initialHops.push(hop);
+              visitedNodes.add(chosen.from);
+            }
+          }
+          initialBackups = sel.backups.map((b) => ({ ...b, signature: startTxSignature, blockTime: tx.blockTime || 0, depth: 1, batchTotal: sel.batchTotal }));
+        } else if (startAddress) {
+          onLog(`正在查询起始地址 ${startAddress.slice(0, 8)}... 的转出记录...`);
+          const initialSigs = await rpcClient.getSignaturesForAddress(startAddress, { limit: Math.min(maxTxsPerHop, 100) }, signal);
+          if (!initialSigs || !initialSigs.length) throw new Error('起始地址未查询到任何交易记录。');
+          let targetAmt = explicitAmount ? Number(explicitAmount) : null;
+
+          for (const sigInfo of initialSigs) {
+            if (sigInfo.err) continue;
+            const tx = await rpcClient.getTransaction(sigInfo.signature, signal);
+            if (!tx) continue;
+            const outgoing = extractTransfersFromTx(tx, normToken).filter((t) => t.from === startAddress && t.to !== startAddress);
+            if (!outgoing.length) continue;
+
+            if (!targetAmt) {
+              const batchGroup = findEqualAmountBatchSplit(outgoing, 0, equalSplitThreshold);
+              targetAmt = batchGroup.length >= equalSplitThreshold
+                ? batchGroup[0].amount
+                : outgoing.reduce((b, c) => (c.amount > b.amount ? c : b), outgoing[0]).amount;
+            }
+            const matches = outgoing.filter((t) => isAmountMatch(t.amount, targetAmt, { toleranceAbs, tolerancePct }));
+            if (matches.length > 0) {
+              const sel = selectBranchesToTrace(matches, `起始地址 ${startAddress.slice(0, 8)}... `);
+              for (const m of sel.chosen) {
+                const hop = {
+                  hopIndex: hops.length + 1, depth: 1, from: m.from, to: m.to,
+                  amount: m.amount, signature: sigInfo.signature, blockTime: tx.blockTime || sigInfo.blockTime || 0,
+                  tokenAddress: normToken, source: m.source,
+                  matchType: sel.sampled ? 'sampled_split' : 'same_amount', batchTotal: sel.batchTotal
+                };
+                if (recordHop(hop)) {
+                  initialHops.push(hop);
+                  visitedNodes.add(startAddress);
+                }
+              }
+              initialBackups = sel.backups.map((b) => ({ ...b, signature: sigInfo.signature, blockTime: tx.blockTime || sigInfo.blockTime || 0, depth: 1, batchTotal: sel.batchTotal }));
+              break;
+            }
+          }
+          if (!initialHops.length) throw new Error('在起始地址最近交易中未找到符合条件的转出记录。');
+        } else {
+          throw new Error('请输入有效的 Solscan 链接、交易哈希或钱包地址。');
+        }
+
+        onProgress({ hops: [...hops] });
+
+        const queue = initialHops.map((h, idx) => ({
+          address: h.to,
+          targetAmount: cascadeAmount ? h.amount : (explicitAmount ? Number(explicitAmount) : h.amount),
+          incomingSig: h.signature,
+          minTime: h.blockTime || 0,
+          depth: 1,
+          backups: idx === 0 ? initialBackups : []
+        }));
+
+        let processedNodes = 0;
+
+        while (queue.length > 0) {
+          if (signal?.aborted) throw new DOMException('已取消追踪', 'AbortError');
+          const node = queue.shift();
+          if (visitedNodes.has(node.address)) continue;
+          if (node.depth >= maxHops) {
+            terminalNodes.push({ address: node.address, depth: node.depth, amount: node.targetAmount, reason: 'max_hops_reached', message: `达到最大深度 (${maxHops} 跳)` });
+            continue;
+          }
+          if (processedNodes >= maxNodes) {
+            terminalNodes.push({ address: node.address, depth: node.depth, amount: node.targetAmount, reason: 'max_nodes_reached', message: `达到节点上限 (${maxNodes})` });
+            continue;
+          }
+
+          visitedNodes.add(node.address);
+          processedNodes += 1;
+          onLog(`[第 ${node.depth + 1} 层 | 节点 ${processedNodes}] 检查 ${node.address.slice(0, 8)}... (基准 ≈ ${node.targetAmount})`);
+
+          const { signatures, reachedBoundary, totalFetched } = await fetchSignaturesAroundAndAfter(
+            rpcClient, node.address, node.incomingSig, node.minTime, maxSigsScan, signal
+          );
+
+          if (!reachedBoundary && totalFetched >= maxSigsScan) {
+            const msg = `入账后超过 ${maxSigsScan} 笔交易，疑似交易所/高频池`;
+            onLog(`地址 ${node.address.slice(0, 8)}... ${msg}`);
+            terminalNodes.push({ address: node.address, depth: node.depth, amount: node.targetAmount, reason: 'high_activity_address', message: msg });
+            continue;
+          }
+
+          const inspectLimit = Math.min(signatures.length, maxTxsPerHop);
+          const matchedNextHops = [];
+          let nextBackups = [];
+          const candidateOutgoingTxs = [];
+          let sawTerminalProgramAction = false;
+
+          for (let i = 0; i < inspectLimit; i++) {
+            const sigInfo = signatures[i];
+            if (sigInfo.signature === node.incomingSig) continue;
+            const tx = await rpcClient.getTransaction(sigInfo.signature, signal);
+            if (!tx) continue;
+
+            if (isTerminalProgramTx(tx, normToken)) {
+              sawTerminalProgramAction = true;
+              continue;
+            }
+
+            const outgoing = extractTransfersFromTx(tx, normToken).filter((t) => t.from === node.address && t.to !== node.address);
+            if (!outgoing.length) continue;
+
+            candidateOutgoingTxs.push({ signature: sigInfo.signature, blockTime: tx.blockTime || sigInfo.blockTime || 0, outgoing });
+            const matches = outgoing.filter((t) => isAmountMatch(t.amount, node.targetAmount, { toleranceAbs, tolerancePct }));
+            if (matches.length > 0) {
+              const sel = selectBranchesToTrace(matches, `${node.address.slice(0, 8)}... `);
+              for (const m of sel.chosen) {
+                const hop = {
+                  hopIndex: hops.length + 1, depth: node.depth + 1, from: m.from, to: m.to,
+                  amount: m.amount, signature: sigInfo.signature, blockTime: tx.blockTime || sigInfo.blockTime || 0,
+                  tokenAddress: normToken, source: m.source,
+                  matchType: sel.sampled ? 'sampled_split' : 'same_amount', batchTotal: sel.batchTotal
+                };
+                if (recordHop(hop)) {
+                  matchedNextHops.push(hop);
+                  onLog(`第 ${hop.depth} 层命中 (#${hop.hopIndex}): ${hop.from.slice(0, 6)}... -> ${hop.to.slice(0, 6)}... (${hop.amount})`);
+                  onProgress({ hops: [...hops] });
+                }
+              }
+              nextBackups = sel.backups.map((b) => ({ ...b, signature: sigInfo.signature, blockTime: tx.blockTime || sigInfo.blockTime || 0, depth: node.depth + 1, batchTotal: sel.batchTotal }));
+              if (fastSampleOnEqualSplit || !trackAllBranches) break;
+            }
+          }
+
+          if (matchedNextHops.length === 0 && !sawTerminalProgramAction && followResplit && candidateOutgoingTxs.length > 0) {
+            for (const cand of candidateOutgoingTxs) {
+              const resplitGroup = findEqualAmountBatchSplit(cand.outgoing, node.targetAmount * 0.9, equalSplitThreshold);
+              if (resplitGroup.length >= equalSplitThreshold) {
+                const sel = selectBranchesToTrace(resplitGroup, `归集再分发 ${node.address.slice(0, 8)}... `);
+                for (const m of sel.chosen) {
+                  const hop = {
+                    hopIndex: hops.length + 1, depth: node.depth + 1, from: m.from, to: m.to,
+                    amount: m.amount, signature: cand.signature, blockTime: cand.blockTime,
+                    tokenAddress: normToken, source: m.source, matchType: 'resplit', batchTotal: sel.batchTotal
+                  };
+                  if (recordHop(hop)) matchedNextHops.push(hop);
+                }
+                nextBackups = sel.backups.map((b) => ({ ...b, signature: cand.signature, blockTime: cand.blockTime, depth: node.depth + 1, batchTotal: sel.batchTotal }));
+                if (matchedNextHops.length > 0) {
+                  onProgress({ hops: [...hops] });
+                  break;
+                }
+              }
+            }
+          }
+
+          if (matchedNextHops.length === 0 && !sawTerminalProgramAction && followMergeSweep && isNativeSol(normToken) && candidateOutgoingTxs.length > 0) {
+            let currentBal = null;
+            try { currentBal = await rpcClient.getBalance(node.address, signal); } catch (_) {}
+            if (currentBal !== null && currentBal < 0.005) {
+              for (const cand of candidateOutgoingTxs) {
+                const pureOut = cand.outgoing.filter((t) => t.source === 'system_ix' && isPooledMultiple(t.amount, node.targetAmount));
+                if (pureOut.length === 1) {
+                  const m = pureOut[0];
+                  const mult = Math.round(m.amount / node.targetAmount);
+                  onLog(`检测到纯 SOL 归集汇入 (${mult}×汇总)！${node.address.slice(0, 8)}... -> ${m.to.slice(0, 6)}... (${m.amount} SOL)`);
+                  const hop = {
+                    hopIndex: hops.length + 1, depth: node.depth + 1, from: m.from, to: m.to,
+                    amount: m.amount, signature: cand.signature, blockTime: cand.blockTime,
+                    tokenAddress: normToken, source: m.source, matchType: 'merge_sweep', batchTotal: mult
+                  };
+                  if (recordHop(hop)) {
+                    matchedNextHops.push(hop);
+                    onProgress({ hops: [...hops] });
+                  }
+                  break;
+                }
+              }
+            }
+          }
+
+          if (matchedNextHops.length === 0) {
+            if (node.backups && node.backups.length > 0 && !sawTerminalProgramAction) {
+              const backup = node.backups[0];
+              if (!visitedNodes.has(backup.to)) {
+                onLog(`抽样分支 ${node.address.slice(0, 8)}... 无后续转出，自动尝试备选分支 ${backup.to.slice(0, 8)}...`);
+                recordHop({
+                  hopIndex: hops.length + 1, depth: backup.depth, from: backup.from, to: backup.to,
+                  amount: backup.amount, signature: backup.signature, blockTime: backup.blockTime,
+                  tokenAddress: normToken, source: backup.source, matchType: 'sampled_split', batchTotal: backup.batchTotal
+                });
+                queue.push({ address: backup.to, targetAmount: backup.amount, incomingSig: backup.signature, minTime: backup.blockTime, depth: backup.depth, backups: node.backups.slice(1) });
+              }
+            }
+            const reasonNote = sawTerminalProgramAction
+              ? '（检测到 Pump.fun / DEX / 代币发币交互，已精准停在此最终目标地址）'
+              : '（入账后未再产生同金额转出、≥3 笔等额再分发或纯 SOL 归集汇入）';
+            onLog(`终点确认: ${node.address} ${reasonNote}`);
+            terminalNodes.push({ address: node.address, depth: node.depth, amount: node.targetAmount, reason: 'final_destination', message: `最终汇集目标地址 ${reasonNote}` });
+          } else {
+            matchedNextHops.forEach((nextHop, idx) => {
+              const nextTarget = nextHop.matchType === 'resplit' || nextHop.matchType === 'merge_sweep' || cascadeAmount ? nextHop.amount : node.targetAmount;
+              queue.push({
+                address: nextHop.to, targetAmount: nextTarget, incomingSig: nextHop.signature,
+                minTime: nextHop.blockTime || node.minTime, depth: nextHop.depth,
+                backups: idx === 0 ? nextBackups : []
+              });
+            });
+          }
+        }
+
+        const uniqueTerminals = [];
+        const termSeen = new Set();
+        for (const t of terminalNodes) {
+          if (termSeen.has(t.address)) continue;
+          termSeen.add(t.address);
+          let balanceSol = null;
+          try { balanceSol = await rpcClient.getBalance(t.address, signal); } catch (_) {}
+          const stats = inflowStats.get(t.address) || { count: 1, totalAmount: t.amount };
+          uniqueTerminals.push({ ...t, balanceSol, inflowCount: stats.count, totalReceived: stats.totalAmount });
+        }
+
+        uniqueTerminals.sort((a, b) => b.depth - a.depth || b.inflowCount - a.inflowCount);
+        const primary = uniqueTerminals[0] || {
+          address: hops[hops.length - 1]?.to || startAddress,
+          depth: hops[hops.length - 1]?.depth || 1,
+          amount: hops[hops.length - 1]?.amount || explicitAmount,
+          reason: 'final_destination', message: '追踪完成', balanceSol: null, inflowCount: 1, totalReceived: 0
+        };
+
+        return {
+          status: 'done',
+          stopReason: primary.reason,
+          stopMessage: uniqueTerminals.length > 1 ? `共追踪到 ${uniqueTerminals.length} 个最终地址（总计 ${hops.length} 笔跳转，已按最深层级排序）。` : primary.message,
+          tokenAddress: normToken,
+          finalAddress: primary.address,
+          finalAmount: primary.amount,
+          finalBalanceSol: primary.balanceSol,
+          finalAddresses: uniqueTerminals,
+          hops
+        };
+      }
+
+      // UI helpers
+      function shortAddr(addr) {
+        return !addr || addr.length < 14 ? (addr || '') : `${addr.slice(0, 6)}...${addr.slice(-6)}`;
+      }
+
+      function formatTime(unixSec) {
+        return unixSec ? new Date(unixSec * 1000).toLocaleString('zh-CN', { hour12: false }) : '-';
+      }
+
+      function formatAmount(amt, tokenAddress) {
+        const num = Number(amt);
+        if (!Number.isFinite(num)) return '-';
+        const s = num.toLocaleString('en-US', { maximumFractionDigits: 9 });
+        return isNativeSol(tokenAddress) ? `${s} SOL` : `${s} Token`;
+      }
+
+      function showError(msg) {
+        if (!msg) {
+          els.errorBox.classList.add('hidden');
+          els.errorBox.textContent = '';
+        } else {
+          els.errorBox.textContent = msg;
+          els.errorBox.classList.remove('hidden');
+        }
+      }
+
+      function appendLog(logs, text) {
+        const time = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+        logs.push(`[${time}] ${text}`);
+        if (logs.length > 120) logs.shift();
+        els.logConsole.textContent = logs.join('\n');
+        els.logConsole.scrollTop = els.logConsole.scrollHeight;
+      }
+
+      function saveSettings() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            rpcUrl: els.inputRpcUrl.value.trim(),
+            tolAbs: els.inputTolAbs.value,
+            tolPct: els.inputTolPct.value,
+            maxHops: els.inputMaxHops.value,
+            maxScan: els.inputMaxScan.value,
+            delay: els.inputDelay.value,
+            fastSample: els.chkFastSample.checked,
+            cascade: els.chkCascade.checked,
+            resplit: els.chkResplit.checked,
+            mergeSweep: els.chkMergeSweep.checked,
+            branches: els.chkBranches.checked
+          }));
+        } catch (_) {}
+      }
+
+      function initSettings() {
+        els.selectRpcPreset.innerHTML = '';
+        for (const p of DEFAULT_RPC_PRESETS) {
+          const opt = document.createElement('option');
+          opt.value = p.url;
+          opt.textContent = p.name;
+          els.selectRpcPreset.appendChild(opt);
+        }
+        const customOpt = document.createElement('option');
+        customOpt.value = '__custom__';
+        customOpt.textContent = '自定义 RPC URL';
+        els.selectRpcPreset.appendChild(customOpt);
+
+        let cfg = {};
+        try {
+          cfg = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') || {};
+        } catch (_) {}
+
+        const rpcUrl = cfg.rpcUrl || DEFAULT_RPC_PRESETS[0].url;
+        els.inputRpcUrl.value = rpcUrl;
+        const matched = DEFAULT_RPC_PRESETS.find((p) => p.url === rpcUrl);
+        els.selectRpcPreset.value = matched ? matched.url : '__custom__';
+
+        if (cfg.tolAbs !== undefined) els.inputTolAbs.value = cfg.tolAbs;
+        if (cfg.tolPct !== undefined) els.inputTolPct.value = cfg.tolPct;
+        if (cfg.maxHops !== undefined) els.inputMaxHops.value = cfg.maxHops;
+        if (cfg.maxScan !== undefined) els.inputMaxScan.value = cfg.maxScan;
+        if (cfg.delay !== undefined) els.inputDelay.value = cfg.delay;
+        if (cfg.fastSample !== undefined) els.chkFastSample.checked = Boolean(cfg.fastSample);
+        if (cfg.cascade !== undefined) els.chkCascade.checked = Boolean(cfg.cascade);
+        if (cfg.resplit !== undefined) els.chkResplit.checked = Boolean(cfg.resplit);
+        if (cfg.mergeSweep !== undefined) els.chkMergeSweep.checked = Boolean(cfg.mergeSweep);
+        if (cfg.branches !== undefined) els.chkBranches.checked = Boolean(cfg.branches);
+      }
+
+      function updateParsedHint() {
+        const parsed = parseUserInput(els.inputStart.value);
+        if (parsed.type === 'empty') {
+          els.parsedHint.textContent = '支持直接粘贴 Solscan URL、交易签名或钱包地址，所有请求直连所选 Solana RPC。';
+          els.parsedHint.className = 'hint';
+          return;
+        }
+        if (parsed.type === 'invalid') {
+          els.parsedHint.textContent = '无法识别格式，请粘贴 Solscan 链接、交易哈希或钱包地址。';
+          els.parsedHint.className = 'hint err';
+          return;
+        }
+        if (parsed.type === 'account') {
+          els.parsedHint.textContent = `已识别钱包地址: ${shortAddr(parsed.value)}（可直接追踪或点“选转出”）`;
+          els.parsedHint.className = 'hint ok';
+        } else {
+          els.parsedHint.textContent = `已识别交易哈希: ${shortAddr(parsed.value)}（自动解析该笔转账）`;
+          els.parsedHint.className = 'hint ok';
+        }
+        if (parsed.tokenAddress && els.inputStart.value.includes('token_address=')) {
+          els.inputToken.value = parsed.tokenAddress;
+        }
+      }
+
+      function renderHops(hops, tokenAddress) {
+        latestHops = hops || [];
+        if (!latestHops.length) {
+          els.hopsSection.classList.add('hidden');
+          return;
+        }
+        els.hopsSection.classList.remove('hidden');
+        els.hopTotal.textContent = String(latestHops.length);
+        els.hopsList.innerHTML = '';
+
+        for (const hop of latestHops) {
+          const item = document.createElement('div');
+          item.className = 'hop-item';
+          const tok = hop.tokenAddress || tokenAddress || NATIVE_SOL_MINT;
+          let tag = '';
+          if (hop.matchType === 'resplit') tag = hop.batchTotal >= 3 ? ` · 归集再分发(${hop.batchTotal}笔抽样)` : ' · 归集再分发';
+          else if (hop.matchType === 'sampled_split') tag = ` · 等额分发(${hop.batchTotal}笔抽样)`;
+          else if (hop.matchType === 'merge_sweep') tag = ` · 归集汇入(${hop.batchTotal || ''}×汇总)`;
+
+          item.innerHTML = `
+            <div class="hop-top">
+              <span class="hop-num">第 ${hop.depth || hop.hopIndex} 层 · #${hop.hopIndex}${tag}</span>
+              <span class="hop-amt">${formatAmount(hop.amount, tok)}</span>
+            </div>
+            <div class="hop-addr-line">
+              <span class="hop-tag">从</span>
+              <a class="hop-link" href="https://solscan.io/account/${hop.from}" target="_blank" rel="noopener">${hop.from}</a>
+            </div>
+            <div class="hop-addr-line">
+              <span class="hop-tag">至</span>
+              <a class="hop-link" href="https://solscan.io/account/${hop.to}" target="_blank" rel="noopener">${hop.to}</a>
+            </div>
+            <div class="hop-footer">
+              <span>${formatTime(hop.blockTime)}</span>
+              <a class="hop-link" href="https://solscan.io/tx/${hop.signature}" target="_blank" rel="noopener">Tx: ${shortAddr(hop.signature)}</a>
+            </div>
+          `;
+          els.hopsList.appendChild(item);
+        }
+      }
+
+      function renderResult(result) {
+        latestResult = result;
+        if (!result) {
+          els.finalCard.classList.add('hidden');
+          return;
+        }
+        els.finalCard.classList.remove('hidden');
+        els.finalHopCount.textContent = `共追踪 ${result.hops.length} 笔跳转`;
+
+        const isWarn = ['high_activity_address', 'max_hops_reached', 'max_nodes_reached'].includes(result.stopReason);
+        els.finalBadge.className = isWarn ? 'badge badge-warn' : 'badge badge-success';
+        els.finalBadge.textContent = result.stopReason === 'final_destination' ? '已到达最终目标地址' : '追踪结束';
+
+        const list = result.finalAddresses?.length ? result.finalAddresses : [{
+          address: result.finalAddress, depth: result.hops.length, amount: result.finalAmount,
+          balanceSol: result.finalBalanceSol, inflowCount: 1, totalReceived: result.finalAmount
+        }];
+        els.finalLabel.textContent = list.length > 1 ? `最终汇集/接收地址列表（共 ${list.length} 个终点）` : '最终汇集/接收地址';
+        els.finalList.innerHTML = '';
+
+        for (const item of list) {
+          const card = document.createElement('div');
+          card.className = 'final-addr-row';
+          const balStr = item.balanceSol !== null && item.balanceSol !== undefined ? `余额 ${item.balanceSol.toFixed(6)} SOL` : '';
+          const inflowStr = item.inflowCount > 1
+            ? `汇入 ${item.inflowCount} 笔 · 共 ${formatAmount(item.totalReceived, result.tokenAddress)}`
+            : formatAmount(item.amount, result.tokenAddress);
+
+          card.innerHTML = `
+            <div class="final-item-meta">
+              <span>第 ${item.depth} 层终点 · ${inflowStr}</span>
+              <span>${balStr}</span>
+            </div>
+            <code class="mono-addr">${item.address}</code>
+            <div class="final-actions">
+              <button class="btn btn-secondary btn-xs btn-copy-one" type="button">复制地址</button>
+              <a class="btn btn-secondary btn-xs" href="https://solscan.io/account/${item.address}" target="_blank" rel="noopener">Solscan 打开</a>
+              <button class="btn btn-ghost btn-xs btn-continue-one" type="button">以此继续</button>
+            </div>
+          `;
+          card.querySelector('.btn-copy-one').addEventListener('click', async () => {
+            await copyText(item.address);
+            showToast('已复制地址');
+          });
+          card.querySelector('.btn-continue-one').addEventListener('click', () => {
+            els.inputStart.value = item.address;
+            if (item.amount) els.inputAmount.value = String(item.amount);
+            updateParsedHint();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          });
+          els.finalList.appendChild(card);
+        }
+        els.finalSummary.textContent = result.stopMessage || '';
+      }
+
+      function downloadTextFile(filename, content, mimeType) {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      // Bindings
+      els.inputStart.addEventListener('input', updateParsedHint);
+
+      els.btnPaste.addEventListener('click', async () => {
+        try {
+          if (navigator.clipboard && navigator.clipboard.readText) {
+            const txt = await navigator.clipboard.readText();
+            if (txt) {
+              els.inputStart.value = txt.trim();
+              updateParsedHint();
+              showToast('已粘贴');
+              return;
+            }
+          }
+          els.inputStart.focus();
+          showToast('请在输入框长按粘贴');
+        } catch (_) {
+          els.inputStart.focus();
+          showToast('浏览器限制读取剪贴板，请长按输入框粘贴');
+        }
+      });
+
+      els.selectRpcPreset.addEventListener('change', () => {
+        if (els.selectRpcPreset.value !== '__custom__') {
+          els.inputRpcUrl.value = els.selectRpcPreset.value;
+          saveSettings();
+        }
+      });
+
+      for (const el of [
+        els.inputRpcUrl, els.inputTolAbs, els.inputTolPct, els.inputMaxHops,
+        els.inputMaxScan, els.inputDelay, els.chkFastSample, els.chkCascade,
+        els.chkResplit, els.chkMergeSweep, els.chkBranches
+      ]) {
+        el.addEventListener('change', saveSettings);
+      }
+
+      els.btnTestRpc.addEventListener('click', async () => {
+        const rpcUrl = els.inputRpcUrl.value.trim();
+        if (!rpcUrl) return;
+        els.rpcStatus.textContent = '正在测试节点连通性...';
+        els.rpcStatus.className = 'hint';
+        try {
+          const client = new SolanaRpcClient(rpcUrl, { requestDelayMs: 0, maxRetries: 1 });
+          const res = await client.testConnection();
+          els.rpcStatus.textContent = `连接成功！Slot: ${res.slot}，延迟: ${res.latencyMs}ms`;
+          els.rpcStatus.className = 'hint ok';
+        } catch (err) {
+          els.rpcStatus.textContent = `连接失败: ${err.message}`;
+          els.rpcStatus.className = 'hint err';
+        }
+      });
+
+      els.btnLoadRecent.addEventListener('click', async () => {
+        showError('');
+        const parsed = parseUserInput(els.inputStart.value);
+        if (parsed.type !== 'account') {
+          showError('请先输入钱包地址或 Solscan 账户链接，再点“选转出”。');
+          return;
+        }
+        els.recentListWrap.classList.remove('hidden');
+        els.recentList.innerHTML = '<div class="recent-meta">正在拉取最近转出记录...</div>';
+        try {
+          const client = new SolanaRpcClient(els.inputRpcUrl.value.trim() || DEFAULT_RPC_PRESETS[0].url, {
+            requestDelayMs: Number(els.inputDelay.value || 300),
+            maxRetries: 3
+          });
+          const sigs = await client.getSignaturesForAddress(parsed.value, { limit: 15 });
+          const tokenAddress = normalizeTokenAddress(els.inputToken.value);
+          const list = [];
+          for (const s of sigs || []) {
+            if (s.err) continue;
+            const tx = await client.getTransaction(s.signature);
+            if (!tx) continue;
+            for (const t of extractTransfersFromTx(tx, tokenAddress)) {
+              if (t.from === parsed.value && t.to !== parsed.value && t.amount > 0) {
+                list.push({ signature: s.signature, blockTime: tx.blockTime || s.blockTime || 0, ...t });
+              }
+            }
+          }
+          if (!list.length) {
+            els.recentList.innerHTML = '<div class="recent-meta">最近 15 笔交易中未发现目标代币转出。</div>';
+            return;
+          }
+          els.recentList.innerHTML = '';
+          for (const t of list) {
+            const div = document.createElement('div');
+            div.className = 'recent-item';
+            div.innerHTML = `
+              <div>
+                <div class="recent-amt">${formatAmount(t.amount, t.tokenAddress)}</div>
+                <div class="recent-meta">至 ${shortAddr(t.to)} · ${formatTime(t.blockTime)}</div>
+              </div>
+              <span class="btn-link">选择</span>
+            `;
+            div.addEventListener('click', () => {
+              els.inputStart.value = t.signature;
+              els.inputAmount.value = String(t.amount);
+              els.recentListWrap.classList.add('hidden');
+              updateParsedHint();
+            });
+            els.recentList.appendChild(div);
+          }
+        } catch (err) {
+          els.recentList.innerHTML = `<div class="hint err">拉取失败: ${err.message}</div>`;
+        }
+      });
+
+      els.btnCloseRecent.addEventListener('click', () => els.recentListWrap.classList.add('hidden'));
+
+      els.btnStart.addEventListener('click', async () => {
+        showError('');
+        saveSettings();
+        const parsed = parseUserInput(els.inputStart.value);
+        if (parsed.type === 'empty' || parsed.type === 'invalid') {
+          showError('请输入有效的 Solscan 链接、交易哈希或钱包地址。');
+          return;
+        }
+
+        if (currentAbortController) currentAbortController.abort();
+        currentAbortController = new AbortController();
+        const signal = currentAbortController.signal;
+
+        const logs = [];
+        const pushLog = (msg) => appendLog(logs, msg);
+
+        els.btnStart.classList.add('hidden');
+        els.btnStop.classList.remove('hidden');
+        els.statusIndicator.textContent = '追踪中...';
+        els.statusIndicator.className = 'status-pill running';
+        els.finalCard.classList.add('hidden');
+        renderHops([], els.inputToken.value);
+        els.logConsole.textContent = '';
+
+        const rpcUrl = els.inputRpcUrl.value.trim() || DEFAULT_RPC_PRESETS[0].url;
+        const client = new SolanaRpcClient(rpcUrl, {
+          requestDelayMs: Number(els.inputDelay.value || 350),
+          maxRetries: 5,
+          onLog: pushLog
+        });
+
+        try {
+          const result = await traceTransferChain(
+            client,
+            {
+              startTxSignature: parsed.type === 'tx' ? parsed.value : '',
+              startAddress: parsed.type === 'account' ? parsed.value : '',
+              targetAmount: els.inputAmount.value ? Number(els.inputAmount.value) : null,
+              tokenAddress: normalizeTokenAddress(els.inputToken.value),
+              toleranceAbs: Number(els.inputTolAbs.value || 0),
+              tolerancePct: Number(els.inputTolPct.value || 0),
+              fastSampleOnEqualSplit: els.chkFastSample.checked,
+              cascadeAmount: els.chkCascade.checked,
+              followResplit: els.chkResplit.checked,
+              followMergeSweep: els.chkMergeSweep.checked,
+              trackAllBranches: els.chkBranches.checked,
+              maxHops: Number(els.inputMaxHops.value || 50),
+              maxTxsPerHop: Number(els.inputMaxScan.value || 120)
+            },
+            {
+              onLog: pushLog,
+              onProgress: (p) => renderHops(p.hops, els.inputToken.value)
+            },
+            signal
+          );
+          renderHops(result.hops, result.tokenAddress);
+          renderResult(result);
+          els.statusIndicator.textContent = '已完成';
+          els.statusIndicator.className = 'status-pill';
+        } catch (err) {
+          const isAbort = err.name === 'AbortError';
+          pushLog(isAbort ? '用户已手动停止追踪。' : `追踪中断: ${err.message}`);
+          showError(isAbort ? '已手动停止追踪' : err.message);
+          els.statusIndicator.textContent = '已中断';
+          els.statusIndicator.className = 'status-pill';
+        } finally {
+          currentAbortController = null;
+          els.btnStart.classList.remove('hidden');
+          els.btnStop.classList.add('hidden');
+        }
+      });
+
+      els.btnStop.addEventListener('click', () => {
+        if (currentAbortController) currentAbortController.abort();
+      });
+
+      els.btnCopyMd.addEventListener('click', async () => {
+        if (!latestHops.length) return;
+        const finals = (latestResult?.finalAddresses || [{ address: latestResult?.finalAddress || latestHops[latestHops.length - 1].to }])
+          .map((f) => `\`${f.address}\``).join(', ');
+        const lines = [
+          '# Solana 转账追踪报告',
+          `- 最终地址: ${finals}`,
+          `- 总跳转: ${latestHops.length}`,
+          '',
+          '| 层级 | 类型 | 时间 | 金额 | 发送地址 | 接收地址 | 交易 |',
+          '| --- | --- | --- | --- | --- | --- | --- |'
+        ];
+        for (const h of latestHops) {
+          lines.push(`| L${h.depth || h.hopIndex} | ${h.matchType || 'same_amount'} | ${formatTime(h.blockTime)} | ${h.amount} | \`${h.from}\` | \`${h.to}\` | [Solscan](https://solscan.io/tx/${h.signature}) |`);
+        }
+        await copyText(lines.join('\n'));
+        showToast('已复制 Markdown 报告');
+      });
+
+      els.btnExportJson.addEventListener('click', () => {
+        if (!latestHops.length) return;
+        downloadTextFile(`sol-trace-${Date.now()}.json`, JSON.stringify(latestResult || { hops: latestHops }, null, 2), 'application/json');
+      });
+
+      els.btnExportCsv.addEventListener('click', () => {
+        if (!latestHops.length) return;
+        const header = 'hop,depth,type,batchTotal,time,amount,from,to,signature\n';
+        const rows = latestHops.map((h) => `${h.hopIndex},${h.depth || h.hopIndex},${h.matchType || 'same_amount'},${h.batchTotal || 1},"${formatTime(h.blockTime)}",${h.amount},${h.from},${h.to},${h.signature}`).join('\n');
+        downloadTextFile(`sol-trace-${Date.now()}.csv`, header + rows, 'text/csv;charset=utf-8');
+      });
+
+      initSettings();
+    })();
+  </script>
+</body>
+</html>
