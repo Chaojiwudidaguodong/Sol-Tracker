@@ -609,6 +609,46 @@
       transition: opacity 0.2s;
     }
 
+    .mode-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: var(--bg);
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      margin-bottom: 12px;
+    }
+
+    .mode-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+      min-height: 38px;
+      padding: 6px 8px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+
+    .mode-btn.active {
+      background: var(--surface-2);
+      color: var(--accent);
+      box-shadow: inset 0 0 0 1px rgba(20, 241, 149, 0.35);
+    }
+
+    .mode-btn.active.reverse {
+      color: #c084fc;
+      box-shadow: inset 0 0 0 1px rgba(192, 132, 252, 0.45);
+    }
+
+    .btn-reverse {
+      flex: 1;
+      background: linear-gradient(135deg, #7c3aed, #a855f7);
+      color: #fff;
+    }
+
     .toast.show {
       opacity: 1;
     }
@@ -632,12 +672,16 @@
           <p class="subtitle">手机 / 桌面本地直开 · 自动走当前网络代理</p>
         </div>
       </div>
-      <span class="version-pill">v1.1.3 独立版</span>
+      <span class="version-pill">v1.2.0 双向版</span>
     </header>
 
     <section class="card form-card">
+      <div class="mode-switch">
+        <button id="btnModeForward" class="mode-btn active" type="button">正向追踪 (起点→归集)</button>
+        <button id="btnModeBackward" class="mode-btn" type="button">反向溯源 (归集→起点)</button>
+      </div>
       <div class="field">
-        <label for="inputStart">初始转账（粘贴 Solscan 链接 / 交易哈希 / 钱包地址）</label>
+        <label id="labelStart" for="inputStart">初始转账（粘贴 Solscan 链接 / 交易哈希 / 钱包地址）</label>
         <div class="input-row">
           <input
             id="inputStart"
@@ -791,8 +835,8 @@
 
       const DEFAULT_RPC_PRESETS = [
         { name: 'PublicNode 公共节点（推荐）', url: 'https://solana-rpc.publicnode.com' },
-        { name: 'LeoRPC 公共节点', url: 'https://solana.leorpc.com' },
-        { name: 'RPCNode.dev 公共节点', url: 'https://public-solana-mainnet.rpcnode.dev' }
+        { name: 'dRPC 公共节点', url: 'https://solana.drpc.org' },
+        { name: 'Ankr 公共节点', url: 'https://rpc.ankr.com/solana' }
       ];
 
       const TERMINAL_ACTION_PROGRAMS = new Set([
@@ -810,6 +854,9 @@
 
       const $ = (id) => document.getElementById(id);
       const els = {
+        btnModeForward: $('btnModeForward'),
+        btnModeBackward: $('btnModeBackward'),
+        labelStart: $('labelStart'),
         inputStart: $('inputStart'),
         btnPaste: $('btnPaste'),
         btnLoadRecent: $('btnLoadRecent'),
@@ -854,6 +901,7 @@
       };
 
       let currentAbortController = null;
+      let traceDirection = 'forward';
       let latestResult = null;
       let latestHops = [];
       let toastTimer = null;
@@ -931,17 +979,11 @@
         for (const g of tx.meta?.innerInstructions || []) {
           for (const ix of g.instructions || []) allIxs.push(ix);
         }
-        const nativeMode = isNativeSol(normToken);
         for (const ix of allIxs) {
           const pid = ix?.programId || '';
-          const prog = ix?.program || '';
           const pType = ix?.parsed?.type || '';
           if (TERMINAL_ACTION_PROGRAMS.has(pid)) return true;
           if (pType === 'initializeMint' || pType === 'initializeMint2' || pType === 'mintTo') return true;
-          if (nativeMode && (prog === 'spl-token' || prog === 'spl-associated-token-account')) return true;
-        }
-        if (nativeMode && ((tx.meta?.preTokenBalances?.length || 0) > 0 || (tx.meta?.postTokenBalances?.length || 0) > 0)) {
-          return true;
         }
         return false;
       }
@@ -951,7 +993,7 @@
         const k = Math.round(outAmount / unitAmount);
         if (k < 2 || k > 50) return false;
         const expected = k * unitAmount;
-        const allowedDiff = Math.min(0.003, Math.max(0.0005, k * 0.0002));
+        const allowedDiff = Math.min(0.01, Math.max(0.001, expected * 0.015));
         return Math.abs(outAmount - expected) <= allowedDiff;
       }
 
@@ -1059,7 +1101,20 @@
               throw new Error(`RPC 错误 HTTP ${response.status}: ${errText.slice(0, 140)}`);
             }
 
-            const data = await response.json();
+            const rawText = await response.text().catch(() => '');
+            let data = null;
+            try {
+              data = rawText ? JSON.parse(rawText) : null;
+            } catch (_) {
+              data = null;
+            }
+            if (!data || typeof data !== 'object') {
+              if (this.trySwitchFallback('节点返回空响应或非 JSON')) {
+                attempt = 0;
+                continue;
+              }
+              throw new Error(`RPC 节点返回空响应或无效 JSON (${this.rpcUrl})，建议在设置中更换私有 RPC。`);
+            }
             if (data.error) {
               const msg = data.error.message || JSON.stringify(data.error);
               if (data.error.code === 403 || msg.toLowerCase().includes('forbidden')) {
@@ -1091,6 +1146,11 @@
           const start = Date.now();
           const slot = await this.call('getSlot', [{ commitment: 'confirmed' }], signal);
           return { ok: true, slot, latencyMs: Date.now() - start, rpcUrl: this.rpcUrl };
+        }
+
+        async getAccountInfo(address, signal) {
+          const res = await this.call('getAccountInfo', [address, { encoding: 'jsonParsed', commitment: 'confirmed' }], signal);
+          return res?.value ?? null;
         }
 
         async getBalance(address, signal) {
@@ -1161,6 +1221,64 @@
               ...(tx.meta.loadedAddresses.readonly || [])
             ];
           }
+          const keyIndex = new Map(accountKeys.map((k, idx) => [k, idx]));
+
+          for (const ix of allInstructions) {
+            if (ix?.parsed?.type === 'closeAccount') {
+              const info = ix.parsed.info || {};
+              const closedAcct = info.account;
+              const dest = info.destination;
+              const owner = info.owner;
+              if (!dest) continue;
+              let solAmt = 0;
+              const closedIdx = keyIndex.get(closedAcct);
+              if (closedIdx !== undefined && (pre[closedIdx] ?? 0) > 0 && (post[closedIdx] ?? 0) === 0) {
+                solAmt = pre[closedIdx] / LAMPORTS_PER_SOL;
+              } else {
+                const destIdx = keyIndex.get(dest);
+                if (destIdx !== undefined) {
+                  const fee = destIdx === 0 ? Number(tx.meta.fee || 0) : 0;
+                  const netGain = ((post[destIdx] ?? 0) - (pre[destIdx] ?? 0) + fee) / LAMPORTS_PER_SOL;
+                  const alreadyCredited = transfers.filter((t) => t.to === dest).reduce((s, t) => s + t.amount, 0);
+                  if (netGain - alreadyCredited > 0.0001) solAmt = netGain - alreadyCredited;
+                }
+              }
+              if (solAmt > 0) {
+                if (closedAcct && closedAcct !== dest) {
+                  addTransfer({ from: closedAcct, to: dest, amount: solAmt, tokenAddress: NATIVE_SOL_MINT, source: 'close_account' });
+                }
+                if (owner && owner !== dest && owner !== closedAcct) {
+                  addTransfer({ from: owner, to: dest, amount: solAmt, tokenAddress: NATIVE_SOL_MINT, source: 'close_account' });
+                }
+              }
+            }
+          }
+          const feeVal = Number(tx.meta.fee || 0);
+          for (let i = 0; i < accountKeys.length; i++) {
+            const preBal = pre[i] ?? 0;
+            const postBal = post[i] ?? 0;
+            if (preBal > 0 && postBal === 0) {
+              const closedAddr = accountKeys[i];
+              if (!transfers.some((t) => t.from === closedAddr)) {
+                const drainedSol = (i === 0 ? Math.max(0, preBal - feeVal) : preBal) / LAMPORTS_PER_SOL;
+                if (drainedSol > 0.0005) {
+                  let bestRecv = null;
+                  let bestDiff = Infinity;
+                  for (let j = 0; j < accountKeys.length; j++) {
+                    if (j === i) continue;
+                    const gain = ((post[j] ?? 0) - (pre[j] ?? 0) + (j === 0 ? feeVal : 0)) / LAMPORTS_PER_SOL;
+                    if (gain > 0.0005 && Math.abs(gain - drainedSol) < bestDiff) {
+                      bestDiff = Math.abs(gain - drainedSol);
+                      bestRecv = { address: accountKeys[j], amount: Math.min(drainedSol, gain) };
+                    }
+                  }
+                  if (bestRecv) addTransfer({ from: closedAddr, to: bestRecv.address, amount: bestRecv.amount, tokenAddress: NATIVE_SOL_MINT, source: 'close_account' });
+                }
+              }
+            }
+          }
+
+          if (transfers.length === 0) {
           const fee = Number(tx.meta.fee || 0);
           const senders = [];
           const receivers = [];
@@ -1175,6 +1293,7 @@
               const amt = Math.min(s.amount, r.amount);
               if (amt > 0) addTransfer({ from: s.address, to: r.address, amount: amt, tokenAddress: NATIVE_SOL_MINT, source: 'balance_delta' });
             }
+          }
           }
         } else {
           const preTokens = (tx.meta.preTokenBalances || []).filter((b) => b.mint === normToken);
@@ -1321,7 +1440,7 @@
           }
           if (fastSampleOnEqualSplit && matchedList.length >= equalSplitThreshold) {
             onLog(`[极速抽样] ${label}检测到 ${matchedList.length} 笔等额分发 (≥${equalSplitThreshold} 笔确认链路有效)，仅抽样 1 路直奔下一地址。`);
-            return { chosen: [matchedList[0]], backups: matchedList.slice(1, 2), batchTotal: matchedList.length, sampled: true };
+            return { chosen: [matchedList[0]], backups: matchedList.slice(1, 25), batchTotal: matchedList.length, sampled: true };
           }
           return { chosen: matchedList, backups: [], batchTotal: matchedList.length, sampled: false };
         };
@@ -1331,8 +1450,11 @@
 
         if (startTxSignature) {
           onLog(`正在解析初始交易 ${startTxSignature.slice(0, 12)}...`);
-          const tx = await rpcClient.getTransaction(startTxSignature, signal);
-          if (!tx) throw new Error('未找到该初始交易，请检查交易哈希或 RPC 节点。');
+          let tx = await rpcClient.getTransaction(startTxSignature, signal);
+          while (!tx && rpcClient.trySwitchFallback('未找到该历史交易')) {
+            tx = await rpcClient.getTransaction(startTxSignature, signal);
+          }
+          if (!tx) throw new Error('未找到该初始交易（当前公共 RPC 可能未保留该时段历史数据，请在设置中更换 Helius / Alchemy 等免费私有 RPC）。');
           const transfers = extractTransfersFromTx(tx, normToken).filter((t) => t.from !== t.to);
           if (!transfers.length) throw new Error('该初始交易中未解析到目标代币转账。');
 
@@ -1361,18 +1483,34 @@
               visitedNodes.add(chosen.from);
             }
           }
-          initialBackups = sel.backups.map((b) => ({ ...b, signature: startTxSignature, blockTime: tx.blockTime || 0, depth: 1, batchTotal: sel.batchTotal }));
+          const otherPool = !explicitAmount ? pool.filter((t) => t.amount >= 0.001 && !matchedList.some((m) => m.to === t.to && m.amount === t.amount)).sort((a, b) => b.amount - a.amount) : [];
+          initialBackups = [...sel.backups, ...otherPool].map((b) => ({ ...b, signature: startTxSignature, blockTime: tx.blockTime || 0, depth: 1, batchTotal: sel.batchTotal }));
         } else if (startAddress) {
           onLog(`正在查询起始地址 ${startAddress.slice(0, 8)}... 的转出记录...`);
-          const initialSigs = await rpcClient.getSignaturesForAddress(startAddress, { limit: Math.min(maxTxsPerHop, 100) }, signal);
-          if (!initialSigs || !initialSigs.length) throw new Error('起始地址未查询到任何交易记录。');
+          let effectiveStart = startAddress;
+          let initialSigs = await rpcClient.getSignaturesForAddress(effectiveStart, { limit: Math.min(maxTxsPerHop, 100) }, signal);
+          while ((!initialSigs || !initialSigs.length) && rpcClient.trySwitchFallback('该地址返回空交易记录')) {
+            initialSigs = await rpcClient.getSignaturesForAddress(effectiveStart, { limit: Math.min(maxTxsPerHop, 100) }, signal);
+          }
+          if (!initialSigs || !initialSigs.length) {
+            try {
+              const acct = await rpcClient.getAccountInfo(effectiveStart, signal);
+              const owner = acct?.data?.parsed?.info?.owner;
+              if (owner && owner !== effectiveStart) {
+                onLog(`检测到 ${effectiveStart.slice(0, 8)}... 是代币账户，自动溯源其所属钱包 ${owner.slice(0, 8)}...`);
+                effectiveStart = owner;
+                initialSigs = await rpcClient.getSignaturesForAddress(effectiveStart, { limit: Math.min(maxTxsPerHop, 100) }, signal);
+              }
+            } catch (_) {}
+          }
+          if (!initialSigs || !initialSigs.length) throw new Error('起始地址未查询到任何交易记录（公共 RPC 可能未保留历史归档，建议在设置中填入 Helius / Alchemy 免费私有 RPC）。');
           let targetAmt = explicitAmount ? Number(explicitAmount) : null;
 
           for (const sigInfo of initialSigs) {
             if (sigInfo.err) continue;
             const tx = await rpcClient.getTransaction(sigInfo.signature, signal);
             if (!tx) continue;
-            const outgoing = extractTransfersFromTx(tx, normToken).filter((t) => t.from === startAddress && t.to !== startAddress);
+            const outgoing = extractTransfersFromTx(tx, normToken).filter((t) => t.from === effectiveStart && t.to !== effectiveStart);
             if (!outgoing.length) continue;
 
             if (!targetAmt) {
@@ -1393,7 +1531,7 @@
                 };
                 if (recordHop(hop)) {
                   initialHops.push(hop);
-                  visitedNodes.add(startAddress);
+                  visitedNodes.add(effectiveStart);
                 }
               }
               initialBackups = sel.backups.map((b) => ({ ...b, signature: sigInfo.signature, blockTime: tx.blockTime || sigInfo.blockTime || 0, depth: 1, batchTotal: sel.batchTotal }));
@@ -1490,7 +1628,7 @@
 
           if (matchedNextHops.length === 0 && !sawTerminalProgramAction && followResplit && candidateOutgoingTxs.length > 0) {
             for (const cand of candidateOutgoingTxs) {
-              const resplitGroup = findEqualAmountBatchSplit(cand.outgoing, node.targetAmount * 0.9, equalSplitThreshold);
+              const resplitGroup = findEqualAmountBatchSplit(cand.outgoing, Math.min(node.targetAmount * 0.1, 0.05), equalSplitThreshold);
               if (resplitGroup.length >= equalSplitThreshold) {
                 const sel = selectBranchesToTrace(resplitGroup, `归集再分发 ${node.address.slice(0, 8)}... `);
                 for (const m of sel.chosen) {
@@ -1595,6 +1733,260 @@
           finalAddresses: uniqueTerminals,
           hops
         };
+      }
+
+
+      async function fetchSignaturesBefore(rpcClient, address, outgoingSig, maxTime, maxSigsScan, signal) {
+        const collected = [];
+        let beforeSig = undefined;
+        let totalFetched = 0;
+        while (totalFetched < maxSigsScan) {
+          const batchLimit = Math.min(1000, maxSigsScan - totalFetched);
+          const batch = await rpcClient.getSignaturesForAddress(address, { limit: batchLimit, before: beforeSig }, signal);
+          if (!batch || !batch.length) break;
+          totalFetched += batch.length;
+          for (const s of batch) {
+            if (s.err) continue;
+            if (outgoingSig && s.signature === outgoingSig) continue;
+            if (maxTime && s.blockTime && s.blockTime > maxTime + 15) continue;
+            collected.push(s);
+          }
+          if (batch.length < batchLimit) break;
+          beforeSig = batch[batch.length - 1].signature;
+        }
+        collected.sort((a, b) => ((b.slot || 0) - (a.slot || 0)) || ((b.blockTime || 0) - (a.blockTime || 0)));
+        return { signatures: collected, totalFetched };
+      }
+
+      function findEqualAmountInflowGroup(records, minTotalThreshold, minCount = 2) {
+        if (!records || records.length < minCount) return [];
+        const groups = [];
+        for (const rec of records) {
+          if (rec.amount < 0.001) continue;
+          let placed = false;
+          for (const g of groups) {
+            const ref = g[0].amount;
+            if (Math.abs(rec.amount - ref) <= Math.max(0.0005, ref * 0.005)) {
+              if (!g.some((x) => x.from === rec.from && x.signature === rec.signature)) g.push(rec);
+              placed = true;
+              break;
+            }
+          }
+          if (!placed) groups.push([rec]);
+        }
+        const valid = groups.filter((g) => g.length >= minCount).map((g) => ({ items: g, total: g.reduce((s, x) => s + x.amount, 0) })).filter((g) => g.total >= minTotalThreshold);
+        if (!valid.length) return [];
+        valid.sort((a, b) => b.total - a.total);
+        return valid[0].items;
+      }
+
+      async function traceReverseChain(rpcClient, params, callbacks, signal) {
+        const {
+          startTxSignature, startAddress, targetAmount: explicitAmount, tokenAddress = NATIVE_SOL_MINT,
+          toleranceAbs = 0.005, tolerancePct = 0.05, cascadeAmount = true, trackAllBranches = true,
+          followResplit = true, followMergeSweep = true, fastSampleOnEqualSplit = true,
+          equalSplitThreshold = 3, maxHops = 50, maxNodes = 500, maxTxsPerHop = 120, maxSigsScan = 5000
+        } = params;
+        const onProgress = callbacks.onProgress || (() => {});
+        const onLog = callbacks.onLog || (() => {});
+        const normToken = normalizeTokenAddress(tokenAddress);
+        const hops = [];
+        const hopKeys = new Set();
+        const visitedNodes = new Set();
+        const originNodes = [];
+        const outflowStats = new Map();
+
+        const recordHop = (hop) => {
+          const key = `${hop.signature}|${hop.from}|${hop.to}|${Math.round(hop.amount * 1e9)}`;
+          if (hopKeys.has(key)) return false;
+          hopKeys.add(key);
+          hops.push(hop);
+          const prev = outflowStats.get(hop.from) || { count: 0, totalAmount: 0 };
+          outflowStats.set(hop.from, { count: prev.count + 1, totalAmount: prev.totalAmount + Number(hop.amount || 0) });
+          return true;
+        };
+
+        const selectSenders = (list, label) => {
+          if (!trackAllBranches) return { chosen: [list[0]], backups: [], batchTotal: list.length, sampled: list.length > 1 };
+          if (fastSampleOnEqualSplit && list.length >= equalSplitThreshold) {
+            onLog(`[反向极速抽样] ${label}检测到 ${list.length} 笔等额汇入，仅抽样 1 路直溯上游。`);
+            return { chosen: [list[0]], backups: list.slice(1, 10), batchTotal: list.length, sampled: true };
+          }
+          return { chosen: list, backups: [], batchTotal: list.length, sampled: false };
+        };
+
+        let initialHops = [];
+        let initialBackups = [];
+
+        if (startTxSignature) {
+          onLog(`[反向溯源] 正在解析终点交易 ${startTxSignature.slice(0, 12)}...`);
+          let tx = await rpcClient.getTransaction(startTxSignature, signal);
+          while (!tx && rpcClient.trySwitchFallback('未找到该历史交易')) tx = await rpcClient.getTransaction(startTxSignature, signal);
+          if (!tx) throw new Error('未找到该交易，建议在设置中更换私有 RPC。');
+          const transfers = extractTransfersFromTx(tx, normToken).filter((t) => t.from !== t.to);
+          if (!transfers.length) throw new Error('该交易中未解析到目标代币转账。');
+          let pool = startAddress ? transfers.filter((t) => t.to === startAddress) : transfers;
+          if (!pool.length) pool = transfers;
+          const targetAmt = explicitAmount ? Number(explicitAmount) : pool.reduce((b, c) => (c.amount > b.amount ? c : b), pool[0]).amount;
+          let matched = pool.filter((t) => isAmountMatch(t.amount, targetAmt, { toleranceAbs, tolerancePct }));
+          if (!matched.length) matched = [pool[0]];
+          const sel = selectSenders(matched, '终点交易');
+          for (const c of sel.chosen) {
+            const hop = { hopIndex: hops.length + 1, depth: 1, from: c.from, to: c.to, amount: c.amount, signature: startTxSignature, blockTime: tx.blockTime || 0, tokenAddress: normToken, source: c.source, matchType: sel.sampled ? 'rev_sampled' : 'rev_same_amount', batchTotal: sel.batchTotal };
+            if (recordHop(hop)) { initialHops.push(hop); visitedNodes.add(c.to); }
+          }
+        } else if (startAddress) {
+          onLog(`[反向溯源] 正在查询终点地址 ${startAddress.slice(0, 8)}... 的入账资金来源...`);
+          let sigs = await rpcClient.getSignaturesForAddress(startAddress, { limit: Math.min(maxTxsPerHop, 100) }, signal);
+          while ((!sigs || !sigs.length) && rpcClient.trySwitchFallback('该地址返回空交易记录')) sigs = await rpcClient.getSignaturesForAddress(startAddress, { limit: Math.min(maxTxsPerHop, 100) }, signal);
+          if (!sigs || !sigs.length) throw new Error('终点地址未查询到任何交易记录，建议更换私有 RPC。');
+          const chronoSigs = [...sigs].filter((s) => !s.err).sort((a, b) => ((a.slot || 0) - (b.slot || 0)) || ((a.blockTime || 0) - (b.blockTime || 0)));
+          const pureInflows = [];
+          for (let i = 0; i < Math.min(chronoSigs.length, Math.min(maxTxsPerHop, 60)); i++) {
+            const s = chronoSigs[i];
+            const tx = await rpcClient.getTransaction(s.signature, signal);
+            if (!tx) continue;
+            if (isNativeSol(normToken) && isTerminalProgramTx(tx, normToken)) continue;
+            for (const inc of extractTransfersFromTx(tx, normToken).filter((t) => t.to === startAddress && t.from !== startAddress && t.amount >= 0.001)) {
+              pureInflows.push({ ...inc, signature: s.signature, blockTime: tx.blockTime || s.blockTime || 0 });
+            }
+            if (explicitAmount && pureInflows.some((x) => isAmountMatch(x.amount, Number(explicitAmount), { toleranceAbs, tolerancePct }))) break;
+            if (!explicitAmount && pureInflows.length >= 10) break;
+          }
+          if (!pureInflows.length) throw new Error('在终点地址中未找到有效的纯资金入账记录。');
+          let matched = explicitAmount ? pureInflows.filter((x) => isAmountMatch(x.amount, Number(explicitAmount), { toleranceAbs, tolerancePct })) : [];
+          if (!matched.length) {
+            const eq = findEqualAmountInflowGroup(pureInflows, 0, equalSplitThreshold);
+            matched = eq.length >= equalSplitThreshold ? eq : [pureInflows[0]];
+          }
+          const sel = selectSenders(matched, `终点地址 ${startAddress.slice(0, 8)}... `);
+          for (const m of sel.chosen) {
+            const hop = { hopIndex: hops.length + 1, depth: 1, from: m.from, to: m.to, amount: m.amount, signature: m.signature, blockTime: m.blockTime, tokenAddress: normToken, source: m.source, matchType: sel.sampled ? 'rev_sampled' : 'rev_same_amount', batchTotal: sel.batchTotal };
+            if (recordHop(hop)) { initialHops.push(hop); visitedNodes.add(startAddress); }
+          }
+          initialBackups = sel.backups.map((b) => ({ ...b, depth: 1, batchTotal: sel.batchTotal }));
+        } else {
+          throw new Error('请输入有效的归集地址、交易哈希或 Solscan 链接。');
+        }
+
+        onProgress({ hops: [...hops] });
+        const queue = initialHops.map((h, idx) => ({
+          address: h.from, targetAmount: cascadeAmount ? h.amount : (explicitAmount ? Number(explicitAmount) : h.amount),
+          outgoingSig: h.signature, maxTime: h.blockTime || 0, depth: 1, backups: idx === 0 ? initialBackups : []
+        }));
+
+        let processedNodes = 0;
+        while (queue.length > 0) {
+          if (signal?.aborted) throw new DOMException('已取消追踪', 'AbortError');
+          const node = queue.shift();
+          if (visitedNodes.has(node.address)) continue;
+          if (node.depth >= maxHops) { originNodes.push({ address: node.address, depth: node.depth, amount: node.targetAmount, reason: 'max_hops_reached', message: `达到最大溯源深度 (${maxHops} 跳)` }); continue; }
+          if (processedNodes >= maxNodes) { originNodes.push({ address: node.address, depth: node.depth, amount: node.targetAmount, reason: 'max_nodes_reached', message: `达到节点上限 (${maxNodes})` }); continue; }
+          visitedNodes.add(node.address);
+          processedNodes += 1;
+          onLog(`[反向第 ${node.depth + 1} 层 | 节点 ${processedNodes}] 溯源 ${node.address.slice(0, 8)}... (寻找入账 ≈ ${node.targetAmount})`);
+
+          const { signatures, totalFetched } = await fetchSignaturesBefore(rpcClient, node.address, node.outgoingSig, node.maxTime, maxSigsScan, signal);
+          if (totalFetched >= maxSigsScan) {
+            originNodes.push({ address: node.address, depth: node.depth, amount: node.targetAmount, reason: 'high_activity_address', message: `历史交易超过 ${maxSigsScan} 笔，疑似交易所或高频资金源` });
+            continue;
+          }
+
+          const inspectLimit = Math.min(signatures.length, maxTxsPerHop);
+          const matchedPrev = [];
+          let nextBackups = [];
+          const allIncoming = [];
+
+          for (let i = 0; i < inspectLimit; i++) {
+            const s = signatures[i];
+            if (s.signature === node.outgoingSig) continue;
+            const tx = await rpcClient.getTransaction(s.signature, signal);
+            if (!tx) continue;
+            if (isNativeSol(normToken) && isTerminalProgramTx(tx, normToken)) continue;
+            const incoming = extractTransfersFromTx(tx, normToken).filter((t) => t.to === node.address && t.from !== node.address && t.amount > 0);
+            if (!incoming.length) continue;
+            for (const inc of incoming) allIncoming.push({ ...inc, signature: s.signature, blockTime: tx.blockTime || s.blockTime || 0 });
+
+            const matches = incoming.filter((t) => isAmountMatch(t.amount, node.targetAmount, { toleranceAbs, tolerancePct }));
+            if (matches.length > 0) {
+              for (const m of (fastSampleOnEqualSplit || !trackAllBranches ? [matches[0]] : matches)) {
+                const hop = { hopIndex: hops.length + 1, depth: node.depth + 1, from: m.from, to: m.to, amount: m.amount, signature: s.signature, blockTime: tx.blockTime || s.blockTime || 0, tokenAddress: normToken, source: m.source, matchType: 'rev_same_amount' };
+                if (recordHop(hop)) {
+                  matchedPrev.push(hop);
+                  onLog(`反向第 ${hop.depth} 层命中 (#${hop.hopIndex}): ${hop.from.slice(0, 6)}... -> ${hop.to.slice(0, 6)}... (${hop.amount})`);
+                  onProgress({ hops: [...hops] });
+                }
+              }
+              if (fastSampleOnEqualSplit || !trackAllBranches) break;
+            }
+          }
+
+          if (!matchedPrev.length && followMergeSweep && allIncoming.length >= 2) {
+            const eqIn = findEqualAmountInflowGroup(allIncoming, node.targetAmount * 0.25, 2);
+            if (eqIn.length >= 2) {
+              const sel = selectSenders(eqIn, `反向穿透归集 ${node.address.slice(0, 8)}... `);
+              for (const m of sel.chosen) {
+                const hop = { hopIndex: hops.length + 1, depth: node.depth + 1, from: m.from, to: m.to, amount: m.amount, signature: m.signature, blockTime: m.blockTime, tokenAddress: normToken, source: m.source, matchType: 'rev_merge', batchTotal: sel.batchTotal };
+                if (recordHop(hop)) { matchedPrev.push(hop); onProgress({ hops: [...hops] }); }
+              }
+              nextBackups = sel.backups.map((b) => ({ ...b, depth: node.depth + 1, batchTotal: sel.batchTotal }));
+            }
+          }
+
+          if (!matchedPrev.length && followResplit && allIncoming.length > 0) {
+            const multMatch = allIncoming.find((inc) => isPooledMultiple(inc.amount, node.targetAmount));
+            const chosen = multMatch || (allIncoming.length === 1 && allIncoming[0].amount >= node.targetAmount * 0.9 ? allIncoming[0] : null);
+            if (chosen) {
+              const mult = Math.max(1, Math.round(chosen.amount / node.targetAmount));
+              const hop = { hopIndex: hops.length + 1, depth: node.depth + 1, from: chosen.from, to: chosen.to, amount: chosen.amount, signature: chosen.signature, blockTime: chosen.blockTime, tokenAddress: normToken, source: chosen.source, matchType: 'rev_split', batchTotal: mult };
+              if (recordHop(hop)) { matchedPrev.push(hop); onLog(`反向穿透分发 (${mult}×上游): ${hop.from.slice(0, 6)}... -> ${hop.to.slice(0, 6)}... (${hop.amount})`); onProgress({ hops: [...hops] }); }
+            }
+          }
+
+          if (!matchedPrev.length) {
+            if (node.backups && node.backups.length > 0) {
+              const b = node.backups[0];
+              if (!visitedNodes.has(b.from)) {
+                recordHop({ hopIndex: hops.length + 1, depth: b.depth, from: b.from, to: b.to, amount: b.amount, signature: b.signature, blockTime: b.blockTime, tokenAddress: normToken, source: b.source, matchType: 'rev_sampled', batchTotal: b.batchTotal });
+                queue.push({ address: b.from, targetAmount: b.amount, outgoingSig: b.signature, maxTime: b.blockTime, depth: b.depth, backups: node.backups.slice(1) });
+              }
+            }
+            onLog(`[反向溯源完成] 到达初始发送钱包: ${node.address}`);
+            originNodes.push({ address: node.address, depth: node.depth, amount: node.targetAmount, reason: 'origin_reached', message: '已到达初始发送钱包（未再发现更早的同源纯 SOL 入账）' });
+          } else {
+            matchedPrev.forEach((p, idx) => queue.push({ address: p.from, targetAmount: p.amount, outgoingSig: p.signature, maxTime: p.blockTime || node.maxTime, depth: p.depth, backups: idx === 0 ? nextBackups : [] }));
+          }
+        }
+
+        const uniqueOrigins = [];
+        const seen = new Set();
+        for (const o of originNodes) {
+          if (seen.has(o.address)) continue;
+          seen.add(o.address);
+          let balanceSol = null;
+          try { balanceSol = await rpcClient.getBalance(o.address, signal); } catch (_) {}
+          const st = outflowStats.get(o.address) || { count: 1, totalAmount: o.amount };
+          uniqueOrigins.push({ ...o, balanceSol, inflowCount: st.count, totalReceived: st.totalAmount });
+        }
+        uniqueOrigins.sort((a, b) => b.depth - a.depth);
+        const primary = uniqueOrigins[0] || { address: hops[hops.length - 1]?.from || startAddress, depth: hops.length || 1, amount: explicitAmount || 0, reason: 'origin_reached', message: '反向溯源完成', balanceSol: null, inflowCount: 1, totalReceived: 0 };
+        return {
+          status: 'done', direction: 'backward', stopReason: primary.reason,
+          stopMessage: uniqueOrigins.length > 1 ? `反向溯源共定位 ${uniqueOrigins.length} 个上游初始钱包（总计 ${hops.length} 跳）。` : primary.message,
+          tokenAddress: normToken, finalAddress: primary.address, finalAmount: primary.amount, finalBalanceSol: primary.balanceSol, finalAddresses: uniqueOrigins, hops
+        };
+      }
+
+      function setDirection(dir) {
+        traceDirection = dir === 'backward' ? 'backward' : 'forward';
+        const isRev = traceDirection === 'backward';
+        els.btnModeForward.classList.toggle('active', !isRev);
+        els.btnModeBackward.classList.toggle('active', isRev);
+        els.btnModeBackward.classList.toggle('reverse', isRev);
+        els.labelStart.textContent = isRev ? '最终归集钱包（粘贴 Solscan 链接 / 交易哈希 / 归集地址）' : '初始转账（粘贴 Solscan 链接 / 交易哈希 / 钱包地址）';
+        els.btnLoadRecent.textContent = isRev ? '选转入' : '选转出';
+        els.btnStart.textContent = isRev ? '开始反向溯源' : '开始自动追踪';
+        els.btnStart.className = isRev ? 'btn btn-reverse' : 'btn btn-primary';
       }
 
       // UI helpers
@@ -1726,6 +2118,9 @@
           if (hop.matchType === 'resplit') tag = hop.batchTotal >= 3 ? ` · 归集再分发(${hop.batchTotal}笔抽样)` : ' · 归集再分发';
           else if (hop.matchType === 'sampled_split') tag = ` · 等额分发(${hop.batchTotal}笔抽样)`;
           else if (hop.matchType === 'merge_sweep') tag = ` · 归集汇入(${hop.batchTotal || ''}×汇总)`;
+          else if (hop.matchType === 'rev_merge') tag = ` · 反向穿透归集(${hop.batchTotal || ''}笔抽样)`;
+          else if (hop.matchType === 'rev_split') tag = ` · 反向穿透分发(${hop.batchTotal || ''}×上游)`;
+          else if (hop.matchType === 'rev_sampled') tag = ` · 反向抽样(${hop.batchTotal || ''}笔)`;
 
           item.innerHTML = `
             <div class="hop-top">
@@ -1760,13 +2155,13 @@
 
         const isWarn = ['high_activity_address', 'max_hops_reached', 'max_nodes_reached'].includes(result.stopReason);
         els.finalBadge.className = isWarn ? 'badge badge-warn' : 'badge badge-success';
-        els.finalBadge.textContent = result.stopReason === 'final_destination' ? '已到达最终目标地址' : '追踪结束';
+        els.finalBadge.textContent = result.stopReason === 'origin_reached' ? '已溯源至初始发送钱包' : (result.stopReason === 'final_destination' ? '已到达最终目标地址' : '追踪结束');
 
         const list = result.finalAddresses?.length ? result.finalAddresses : [{
           address: result.finalAddress, depth: result.hops.length, amount: result.finalAmount,
           balanceSol: result.finalBalanceSol, inflowCount: 1, totalReceived: result.finalAmount
         }];
-        els.finalLabel.textContent = list.length > 1 ? `最终汇集/接收地址列表（共 ${list.length} 个终点）` : '最终汇集/接收地址';
+        els.finalLabel.textContent = result.direction === 'backward' ? (list.length > 1 ? `溯源到的初始发送钱包（共 ${list.length} 个上游起点）` : '溯源到的初始发送钱包') : (list.length > 1 ? `最终汇集/接收地址列表（共 ${list.length} 个终点）` : '最终汇集/接收地址');
         els.finalList.innerHTML = '';
 
         for (const item of list) {
@@ -1818,6 +2213,8 @@
 
       // Bindings
       els.inputStart.addEventListener('input', updateParsedHint);
+      els.btnModeForward.addEventListener('click', () => setDirection('forward'));
+      els.btnModeBackward.addEventListener('click', () => setDirection('backward'));
 
       els.btnPaste.addEventListener('click', async () => {
         try {
@@ -1891,7 +2288,8 @@
             const tx = await client.getTransaction(s.signature);
             if (!tx) continue;
             for (const t of extractTransfersFromTx(tx, tokenAddress)) {
-              if (t.from === parsed.value && t.to !== parsed.value && t.amount > 0) {
+              const matchDir = traceDirection === 'backward' ? (t.to === parsed.value && t.from !== parsed.value) : (t.from === parsed.value && t.to !== parsed.value);
+              if (matchDir && t.amount > 0) {
                 list.push({ signature: s.signature, blockTime: tx.blockTime || s.blockTime || 0, ...t });
               }
             }
@@ -1958,7 +2356,8 @@
         });
 
         try {
-          const result = await traceTransferChain(
+          const traceFn = traceDirection === 'backward' ? traceReverseChain : traceTransferChain;
+          const result = await traceFn(
             client,
             {
               startTxSignature: parsed.type === 'tx' ? parsed.value : '',
