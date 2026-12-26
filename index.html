@@ -833,10 +833,19 @@
       const LAMPORTS_PER_SOL = 1_000_000_000;
       const STORAGE_KEY = 'sol_tracer_mobile_settings_v113';
 
+      const DEFAULT_PRIVATE_RPC = 'https://mainnet.helius-rpc.com/?api-key=a1b312cb-711e-4594-aba3-aad0d9242ed4';
+
+      const DEPRECATED_PUBLIC_RPCS = new Set([
+        'https://solana.drpc.org',
+        'https://rpc.ankr.com/solana',
+        'https://solana-rpc.publicnode.com'
+      ]);
+
       const DEFAULT_RPC_PRESETS = [
-        { name: 'PublicNode 公共节点（推荐）', url: 'https://solana-rpc.publicnode.com' },
-        { name: 'dRPC 公共节点', url: 'https://solana.drpc.org' },
-        { name: 'Ankr 公共节点', url: 'https://rpc.ankr.com/solana' }
+        { name: 'Helius 私人节点（默认推荐）', url: DEFAULT_PRIVATE_RPC },
+        { name: 'PublicNode 公共节点（备用）', url: 'https://solana-rpc.publicnode.com' },
+        { name: 'Solana 官方公共节点（备用）', url: 'https://api.mainnet.solana.com' },
+        { name: 'Solana Mainnet-Beta（备用）', url: 'https://api.mainnet-beta.solana.com' }
       ];
 
       const TERMINAL_ACTION_PROGRAMS = new Set([
@@ -1028,7 +1037,7 @@
         trySwitchFallback(reason) {
           if (this.fallbackIndex < this.fallbackUrls.length) {
             const nextUrl = this.fallbackUrls[this.fallbackIndex++];
-            this.onLog(`当前节点不可用 (${reason})，自动切换备用公共节点: ${nextUrl}`);
+            this.onLog(`当前节点不可用 (${reason})，自动切换备用节点: ${nextUrl}`);
             this.rpcUrl = nextUrl;
             return true;
           }
@@ -1098,6 +1107,10 @@
 
             if (!response.ok) {
               const errText = await response.text().catch(() => '');
+              if (this.trySwitchFallback(`HTTP ${response.status}`)) {
+                attempt = 0;
+                continue;
+              }
               throw new Error(`RPC 错误 HTTP ${response.status}: ${errText.slice(0, 140)}`);
             }
 
@@ -1117,7 +1130,17 @@
             }
             if (data.error) {
               const msg = data.error.message || JSON.stringify(data.error);
-              if (data.error.code === 403 || msg.toLowerCase().includes('forbidden')) {
+              const lowerMsg = msg.toLowerCase();
+              if (
+                data.error.code === 403 ||
+                data.error.code === 35 ||
+                data.error.code === -32052 ||
+                lowerMsg.includes('forbidden') ||
+                lowerMsg.includes('paid plan') ||
+                lowerMsg.includes('not available on free') ||
+                lowerMsg.includes('api key is not allowed') ||
+                lowerMsg.includes('unauthorized')
+              ) {
                 if (this.trySwitchFallback(msg)) {
                   attempt = 0;
                   continue;
@@ -2059,7 +2082,10 @@
           cfg = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') || {};
         } catch (_) {}
 
-        const rpcUrl = cfg.rpcUrl || DEFAULT_RPC_PRESETS[0].url;
+        let rpcUrl = (cfg.rpcUrl || '').trim();
+        if (!rpcUrl || DEPRECATED_PUBLIC_RPCS.has(rpcUrl)) {
+          rpcUrl = DEFAULT_PRIVATE_RPC;
+        }
         els.inputRpcUrl.value = rpcUrl;
         const matched = DEFAULT_RPC_PRESETS.find((p) => p.url === rpcUrl);
         els.selectRpcPreset.value = matched ? matched.url : '__custom__';
